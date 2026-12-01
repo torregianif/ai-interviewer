@@ -1,0 +1,69 @@
+# AI Interviewer
+
+Voice interview proof of concept. The React app and the FastAPI app run in Docker. Speech, evaluation, and question generation are Python packages imported by the API.
+
+## Owners
+
+- `ui` — frontend
+- `api` — backend
+- `db` — Prisma schema, migrations, and seed
+- `modules/speech` — speech to text and speech synthesis
+- `modules/evaluation` — question scores, interview score, and accuracy
+- `modules/questions` — custom-role questions and acknowledgements
+
+## Run
+
+```bash
+docker compose up --build
+```
+
+- Web: http://localhost:5173
+- API: http://localhost:8000/health
+- API docs: http://localhost:8000/docs
+
+Compose applies `db/prisma/migrations` and runs the seed before the API starts. The seed inserts the default interview limits and can run again without duplicating that row.
+
+See [OpenAPI and Orval](#openapi-and-orval) for how a backend change becomes a frontend hook.
+
+## OpenAPI and Orval
+
+FastAPI is the source of the contract. Each route and each Pydantic response model is described by the app, and FastAPI turns that into an OpenAPI document.
+
+On startup, and again after every reload, the API writes that document to `api/openapi.json`. Uvicorn runs with `--reload`, so saving a route or a response model restarts the process and rewrites the file. Interactive docs stay available at http://localhost:8000/docs.
+
+Compose mounts `api/openapi.json` into the web container. The web `dev` script waits for that file, then runs Orval in watch mode next to Vite. When the file changes, Orval regenerates the client in `ui/src/api/generated`.
+
+Orval is configured in `ui/orval.config.ts`:
+
+- Input is `../api/openapi.json`.
+- Output is grouped by OpenAPI tag, one folder per tag.
+- Each endpoint becomes an Axios call and a TanStack Query hook.
+- Those calls go through `ui/src/api/mutator/custom-instance.ts`, which sends them to `VITE_API_URL` (http://localhost:8000 in Compose).
+
+A `GET /health` route tagged `health` with `operation_id="getHealth"` produces `useGetHealth` in `ui/src/api/generated/health/health.ts`. Import that hook. Do not edit the generated files. The next backend reload replaces them.
+
+To regenerate once without the watcher, from `ui`:
+
+```bash
+npm run generate
+```
+
+## Audio
+
+Recordings are files on the `audio_data` Docker volume, mounted at `/data/audio` in the API container. PostgreSQL stores the path. The files are not in git.
+
+On a host such as Railway, attach a persistent volume to the API service at `/data/audio`. The Compose volume is only for local Docker.
+
+## Metrics
+
+`GET /metrics` returns latency, cost, and the latest accuracy run. Accuracy is the evaluation module's agreement with its labeled answer set. The stub reports 12 of 15.
+
+## Module tests
+
+```bash
+docker build -f modules/speech/Dockerfile modules/speech
+docker build -f modules/evaluation/Dockerfile modules/evaluation
+docker build -f modules/questions/Dockerfile modules/questions
+```
+
+Each image runs pytest and then exits.

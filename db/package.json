@@ -1,0 +1,22 @@
+{
+  "name": "db",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "migrate": "prisma migrate deploy",
+    "seed": "prisma db seed",
+    "generate": "prisma generate"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "prisma": "^6.19.0",
+    "tsx": "^4.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.0"
+  }
+}

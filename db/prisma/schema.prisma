@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id            String         @id @db.Uuid
+  name          String
+  bankQuestions BankQuestion[]
+  interviews    Interview[]
+
+  @@map("role")
+}
+
+model BankQuestion {
+  id       String @id @db.Uuid
+  roleId   String @map("role_id") @db.Uuid
+  position Int
+  text     String
+  rubric   String?
+  role     Role   @relation(fields: [roleId], references: [id])
+
+  @@map("bank_question")
+}
+
+model Candidate {
+  id         String      @id @db.Uuid
+  firstName  String      @map("first_name")
+  lastName   String      @map("last_name")
+  email      String
+  interviews Interview[]
+
+  @@map("candidate")
+}
+
+model Interview {
+  id                String              @id @db.Uuid
+  candidateId       String              @map("candidate_id") @db.Uuid
+  roleId            String?             @map("role_id") @db.Uuid
+  roleName          String              @map("role_name")
+  skills            String?
+  source            String
+  status            String
+  startedAt         DateTime?           @map("started_at") @db.Timestamptz(6)
+  endedAt           DateTime?           @map("ended_at") @db.Timestamptz(6)
+  questionLimit     Int                 @default(10) @map("question_limit")
+  answerTimeSeconds Int                 @default(60) @map("answer_time_seconds")
+  maxFollowUps      Int                 @default(1) @map("max_follow_ups")
+  candidate         Candidate           @relation(fields: [candidateId], references: [id])
+  role              Role?               @relation(fields: [roleId], references: [id])
+  questions         InterviewQuestion[]
+  judgments         JudgmentInterview[]
+  metrics           Metric[]
+
+  @@map("interview")
+}
+
+model InterviewQuestion {
+  id             String             @id @db.Uuid
+  interviewId    String             @map("interview_id") @db.Uuid
+  position       Int
+  text           String
+  source         String
+  rubric         String?
+  interview      Interview          @relation(fields: [interviewId], references: [id])
+  turns          InterviewTurn[]
+  judgments      JudgmentQuestion[]
+
+  @@map("interview_question")
+}
+
+model InterviewTurn {
+  id                  String            @id @db.Uuid
+  interviewQuestionId String            @map("interview_question_id") @db.Uuid
+  sequence            Int
+  speaker             String
+  kind                String
+  transcript          String?
+  audioUrl            String?           @map("audio_url")
+  durationSeconds     Int?              @map("duration_seconds")
+  interviewQuestion   InterviewQuestion @relation(fields: [interviewQuestionId], references: [id])
+
+  @@map("interview_turn")
+}
+
+model JudgmentQuestion {
+  id                  String            @id @db.Uuid
+  interviewQuestionId String            @map("interview_question_id") @db.Uuid
+  score               Int
+  summary             String
+  model               String
+  promptVersion       String            @map("prompt_version")
+  createdAt           DateTime          @map("created_at") @db.Timestamptz(6)
+  interviewQuestion   InterviewQuestion @relation(fields: [interviewQuestionId], references: [id])
+
+  @@map("judgment_question")
+}
+
+model JudgmentInterview {
+  id            String    @id @db.Uuid
+  interviewId   String    @map("interview_id") @db.Uuid
+  score         Int
+  summary       String
+  model         String
+  promptVersion String    @map("prompt_version")
+  createdAt     DateTime  @map("created_at") @db.Timestamptz(6)
+  interview     Interview @relation(fields: [interviewId], references: [id])
+
+  @@map("judgment_interview")
+}
+
+model AppSettings {
+  id                Int @id
+  questionLimit     Int @default(10) @map("question_limit")
+  answerTimeSeconds Int @default(60) @map("answer_time_seconds")
+  maxFollowUps      Int @default(1) @map("max_follow_ups")
+
+  @@map("app_settings")
+}
+
+model Metric {
+  id            String     @id @db.Uuid
+  interviewId   String?    @map("interview_id") @db.Uuid
+  operation     String
+  latencyMs     Int        @map("latency_ms")
+  inputTokens   Int?       @map("input_tokens")
+  outputTokens  Int?       @map("output_tokens")
+  estimatedCost Decimal?   @map("estimated_cost") @db.Decimal(12, 6)
+  matched       Int?
+  total         Int?
+  createdAt     DateTime   @map("created_at") @db.Timestamptz(6)
+  interview     Interview? @relation(fields: [interviewId], references: [id])
+
+  @@map("metric")
+}

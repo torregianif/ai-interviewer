@@ -1,0 +1,17 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY modules/speech /modules/speech
+COPY modules/evaluation /modules/evaluation
+COPY modules/questions /modules/questions
+RUN pip install --no-cache-dir -e /modules/speech -e /modules/evaluation -e /modules/questions
+
+COPY api/requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+
+COPY api /app
+
+EXPOSE 8000
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
