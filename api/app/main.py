@@ -23,8 +23,15 @@ def audio_directory() -> Path:
     return Path(__file__).resolve().parents[1] / "audio"
 
 
+def cors_origins() -> list[str]:
+    configured = os.environ.get("CORS_ORIGINS", "http://localhost:5173")
+    return [origin.strip() for origin in configured.split(",") if origin.strip()]
+
+
 def write_openapi(application: FastAPI) -> None:
-    OPENAPI_PATH.write_text(json.dumps(application.openapi(), indent=2) + "\n", encoding="utf-8")
+    OPENAPI_PATH.write_text(
+        json.dumps(application.openapi(), indent=2) + "\n", encoding="utf-8"
+    )
 
 
 @asynccontextmanager
@@ -35,10 +42,12 @@ async def lifespan(application: FastAPI):
 
 
 def create_app() -> FastAPI:
-    application = FastAPI(title="AI Interviewer API", version="0.1.0", lifespan=lifespan)
+    application = FastAPI(
+        title="AI Interviewer API", version="0.1.0", lifespan=lifespan
+    )
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=os.environ.get("CORS_ORIGINS", "http://localhost:5173").split(","),
+        allow_origins=cors_origins(),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -48,7 +57,12 @@ def create_app() -> FastAPI:
     application.include_router(settings.router)
     application.include_router(metrics.router)
 
-    @application.get("/health", response_model=HealthResponse, tags=["health"], operation_id="getHealth")
+    @application.get(
+        "/health",
+        response_model=HealthResponse,
+        tags=["health"],
+        operation_id="getHealth",
+    )
     def get_health() -> HealthResponse:
         return HealthResponse(status="ok")
 

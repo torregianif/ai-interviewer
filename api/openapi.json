@@ -31,7 +31,7 @@
         "tags": [
           "health"
         ],
-        "summary": "Get Health",
+        "summary": "Health check",
         "operationId": "getHealth",
         "responses": {
           "200": {

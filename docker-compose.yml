@@ -34,12 +34,13 @@ services:
     environment:
       DATABASE_URL: postgresql://interviewer:interviewer@postgres:5432/interviewer
       AUDIO_DIR: /data/audio
-      CORS_ORIGINS: http://localhost:5173
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      WATCHFILES_FORCE_POLLING: "true"
     volumes:
       - ./api:/app
       - ./modules:/modules
       - audio_data:/data/audio
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app --reload-dir /modules
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -53,6 +54,7 @@ services:
       - "5173:5173"
     environment:
       VITE_API_URL: http://localhost:8000
+      CHOKIDAR_USEPOLLING: "true"
     volumes:
       - ./ui:/app
       - /app/node_modules
