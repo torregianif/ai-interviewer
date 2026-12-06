@@ -87,9 +87,11 @@ def test_get_roles_returns_standard_error_envelope_on_failure() -> None:
     app.dependency_overrides[get_role_repository] = lambda: FailingRoleRepository()
 
     client = TestClient(app, raise_server_exceptions=False)
-    response = client.get("/roles")
+    response = client.get("/roles", headers={"Origin": "http://localhost:5173"})
 
     assert response.status_code == 500
+    assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    assert response.headers.get("access-control-allow-credentials") == "true"
     payload = response.json()
     assert payload["errorCode"] == "INTERNAL_ERROR"
     assert payload["retryable"] is True

@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app.errors import register_exception_handlers
+from app.errors import UnhandledErrorMiddleware, register_exception_handlers
 from app.routers import interviews, metrics, roles, settings
 
 OPENAPI_PATH = Path(__file__).resolve().parents[1] / "openapi.json"
@@ -46,6 +46,7 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title="AI Interviewer API", version="0.1.0", lifespan=lifespan
     )
+    application.add_middleware(UnhandledErrorMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins(),
