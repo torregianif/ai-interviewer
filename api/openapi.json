@@ -36,6 +36,37 @@
         }
       }
     },
+    "/settings": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Settings",
+        "operationId": "getSettings",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/metrics": {
       "get": {
         "tags": [
@@ -191,6 +222,29 @@
           "items"
         ],
         "title": "RoleListResponse"
+      },
+      "SettingsResponse": {
+        "properties": {
+          "questionLimit": {
+            "type": "integer",
+            "title": "Questionlimit"
+          },
+          "answerTimeSeconds": {
+            "type": "integer",
+            "title": "Answertimeseconds"
+          },
+          "maxFollowUps": {
+            "type": "integer",
+            "title": "Maxfollowups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questionLimit",
+          "answerTimeSeconds",
+          "maxFollowUps"
+        ],
+        "title": "SettingsResponse"
       }
     }
   }
