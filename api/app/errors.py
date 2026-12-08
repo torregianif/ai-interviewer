@@ -1,6 +1,9 @@
 import logging
+from collections.abc import Sequence
+from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -28,6 +31,23 @@ class APIError(Exception):
         self.detail = detail
         self.error_code = error_code
         self.retryable = retryable
+
+
+VALIDATION_ERROR_CODE = "VALIDATION_ERROR"
+# Where the error happened in the request; the field name alone is enough.
+REQUEST_LOCATIONS = {"body", "query", "path", "header", "cookie"}
+
+
+def describe_validation_errors(errors: Sequence[Any]) -> str:
+    """Turn pydantic's error list into one readable sentence for clients."""
+    messages = []
+    for error in errors:
+        message = str(error.get("msg", "Invalid value")).removeprefix("Value error, ")
+        location = [
+            str(part) for part in error.get("loc", ()) if part not in REQUEST_LOCATIONS
+        ]
+        messages.append(f"{'.'.join(location)}: {message}" if location else message)
+    return "; ".join(messages) or "The request is invalid."
 
 
 def internal_error_response() -> JSONResponse:
@@ -77,6 +97,18 @@ def register_exception_handlers(application: FastAPI) -> None:
             retryable=exc.retryable,
         )
         return JSONResponse(status_code=exc.status_code, content=payload.model_dump())
+
+    @application.exception_handler(RequestValidationError)
+    async def handle_validation_error(
+        _request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        # Same envelope as every other error, so clients read errors one way.
+        payload = ErrorResponse(
+            detail=describe_validation_errors(exc.errors()),
+            errorCode=VALIDATION_ERROR_CODE,
+            retryable=False,
+        )
+        return JSONResponse(status_code=422, content=payload.model_dump())
 
     @application.exception_handler(Exception)
     async def handle_unexpected_error(
