@@ -429,3 +429,21 @@ def test_patch_settings_integration_missing_row_creates_nothing(
     assert response.json()["errorCode"] == "SETTINGS_NOT_CONFIGURED"
     with sqlite_session_factory() as check_session:
         assert check_session.get(AppSettings, SETTINGS_ROW_ID) is None
+
+
+def test_patch_settings_reports_malformed_json_without_character_offset() -> None:
+    repository = RecordingSettingsRepository(DEFAULT_SETTINGS)
+
+    response = client_with_repository(repository).patch(
+        "/settings",
+        content='{"questionLimit": 5,',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "The request body is not valid JSON.",
+        "errorCode": "VALIDATION_ERROR",
+        "retryable": False,
+    }
+    assert repository.received == []

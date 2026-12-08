@@ -36,17 +36,25 @@ class APIError(Exception):
 VALIDATION_ERROR_CODE = "VALIDATION_ERROR"
 # Where the error happened in the request; the field name alone is enough.
 REQUEST_LOCATIONS = {"body", "query", "path", "header", "cookie"}
+INVALID_JSON_MESSAGE = "The request body is not valid JSON."
 
 
 def describe_validation_errors(errors: Sequence[Any]) -> str:
     """Turn pydantic's error list into one readable sentence for clients."""
     messages = []
     for error in errors:
+        if error.get("type") == "json_invalid":
+            # Its location holds a character offset, not a field name.
+            messages.append(INVALID_JSON_MESSAGE)
+            continue
         message = str(error.get("msg", "Invalid value")).removeprefix("Value error, ")
-        location = [
-            str(part) for part in error.get("loc", ()) if part not in REQUEST_LOCATIONS
-        ]
-        messages.append(f"{'.'.join(location)}: {message}" if location else message)
+        location = list(error.get("loc", ()))
+        # Only the first part says where in the request the error is; a deeper
+        # part with the same name is a real field and must stay in the message.
+        if location and location[0] in REQUEST_LOCATIONS:
+            location = location[1:]
+        field = ".".join(str(part) for part in location)
+        messages.append(f"{field}: {message}" if field else message)
     return "; ".join(messages) or "The request is invalid."
 
 
