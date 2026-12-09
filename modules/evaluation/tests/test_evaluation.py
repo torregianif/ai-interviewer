@@ -4,6 +4,7 @@ from unittest.mock import Mock
 import pytest
 
 from evaluation import (
+    EvaluationBusinessRuleError,
     QuestionJudgment,
     accuracy_run,
     evaluate_interview,
@@ -227,24 +228,26 @@ def test_evaluate_question_retries_invalid_llm_response(
     assert initial_messages[1:] == retry_messages[1:]
     assert "failed contract validation" in retry_messages[0]["content"]
 
+
 def test_evaluate_question_stops_after_failed_retry(
     monkeypatch,
 ) -> None:
-    """Stop after one retry instead of generating an artificial score."""
+    """Propagate the second failure after exactly one corrective retry."""
     mocked_provider = Mock(
-        return_value=ProviderResponse(
-            content='{"score": 5, "summary": "Invalid score."}',
-            model="qwen2.5:3b",
-        )
+        side_effect=[
+            ProviderResponse(
+                content='{"score": 1, "summary": "   "}',
+                model="qwen2.5:3b",
+            ),
+            ProviderResponse(
+                content='{"score": 5, "summary": "Invalid score."}',
+                model="qwen2.5:3b",
+            ),
+        ]
     )
+    monkeypatch.setattr(service, "request_question_judgment", mocked_provider)
 
-    monkeypatch.setattr(
-        service,
-        "request_question_judgment",
-        mocked_provider,
-    )
-
-    with pytest.raises(InvalidEvaluationResponse):
+    with pytest.raises(EvaluationBusinessRuleError):
         evaluate_question(
             "What is overfitting?",
             "Valid evaluation rubric.",

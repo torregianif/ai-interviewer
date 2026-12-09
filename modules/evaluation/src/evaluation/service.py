@@ -2,6 +2,13 @@ import json
 from dataclasses import dataclass, replace
 from typing import Final
 
+from evaluation.exceptions import (
+    EvaluationBusinessRuleError,
+    EvaluationSemanticError,
+    EvaluationStructureError,
+    InvalidEvaluationInput,
+    InvalidEvaluationResponse,
+)
 from evaluation.ollama_provider import request_question_judgment
 from evaluation.prompts import (
     QUESTION_PROMPT_VERSION,
@@ -29,47 +36,44 @@ class QuestionJudgment:
     prompt_version: str | None = None
 
     def __post_init__(self) -> None:
-        # bool is a subclass of int in Python, so checking the exact
-        # type prevents True and False from being accepted as scores.
-        if type(self.score) is not int or self.score not in VALID_QUESTION_SCORES:
-            raise ValueError("Score must be an integer between 0 and 2.")
+        # Reject booleans, which Python otherwise treats as integers.
+        if type(self.score) is not int:
+            raise EvaluationStructureError("Score must be an integer.")
 
-        # Validate at construction time so malformed judgments cannot
-        # propagate to interview aggregation or downstream services.
-        if not isinstance(self.summary, str) or not self.summary.strip():
-            raise ValueError("Summary must be a non-empty string.")
+        if not isinstance(self.summary, str):
+            raise EvaluationStructureError("Summary must be a non-empty string.")
 
+        if self.score not in VALID_QUESTION_SCORES:
+            raise EvaluationBusinessRuleError(
+                "Score must be an integer between 0 and 2."
+            )
 
-class InvalidEvaluationResponse(ValueError):
-    """Raised when the LLM response violates the evaluation contract."""
+        if not self.summary.strip():
+            raise EvaluationSemanticError("Summary must be a non-empty string.")
 
 
 def parse_question_judgment(raw_response: str) -> QuestionJudgment:
-    """Parse and validate a structured question evaluation response."""
+    """Parse the response and validate the question judgment."""
 
     if not isinstance(raw_response, str):
-        raise InvalidEvaluationResponse("LLM response must be a string.")
+        raise EvaluationStructureError("LLM response must be a string.")
 
     try:
         payload = json.loads(raw_response)
     except json.JSONDecodeError as exc:
-        raise InvalidEvaluationResponse("LLM response contains invalid JSON.") from exc
+        raise EvaluationStructureError(
+            "LLM response contains invalid JSON."
+        ) from exc
 
-    # Enforce the exact output contract before constructing the domain object.
     if not isinstance(payload, dict) or set(payload) != {"score", "summary"}:
-        raise InvalidEvaluationResponse(
+        raise EvaluationStructureError(
             "LLM response must contain exactly score and summary."
         )
 
-    try:
-        return QuestionJudgment(
-            score=payload["score"],
-            summary=payload["summary"],
-        )
-    except ValueError as exc:
-        raise InvalidEvaluationResponse(
-            "LLM response contains invalid judgment values."
-        ) from exc
+    return QuestionJudgment(
+        score=payload["score"],
+        summary=payload["summary"],
+    )
 
 
 @dataclass(frozen=True)
@@ -82,10 +86,6 @@ class InterviewJudgment:
 class AccuracyRun:
     matched: int
     total: int
-
-
-class InvalidEvaluationInput(ValueError):
-    """Raised when the evaluation input violates the expected contract."""
 
 
 def _validate_question_input(
@@ -170,9 +170,30 @@ def evaluate_question(
 
 
 def evaluate_interview(question_judgments: list[QuestionJudgment]) -> InterviewJudgment:
+    """Return a temporary placeholder for interview-level evaluation.
+
+    The separate interview-level P1 will aggregate validated question
+    scores deterministically in Python and use the LLM to generate the
+    final interview summary.
+
+    The current return value is intended for interface compatibility
+    and must not be treated as an actual interview evaluation.
+    """
     del question_judgments
-    return InterviewJudgment(score=STUB_INTERVIEW_SCORE, summary=STUB_INTERVIEW_SUMMARY)
+    return InterviewJudgment(
+        score=STUB_INTERVIEW_SCORE,
+        summary=STUB_INTERVIEW_SUMMARY,
+    )
 
 
 def accuracy_run() -> AccuracyRun:
-    return AccuracyRun(matched=STUB_ACCURACY_MATCHED, total=STUB_ACCURACY_TOTAL)
+    """Return placeholder agreement counts for the evaluation interface.
+
+    Future accuracy validation will compare model judgments against
+    a reference dataset. The current values are fixed placeholders
+    and do not represent measured model performance.
+    """
+    return AccuracyRun(
+        matched=STUB_ACCURACY_MATCHED,
+        total=STUB_ACCURACY_TOTAL,
+    )

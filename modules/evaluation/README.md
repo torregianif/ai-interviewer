@@ -14,12 +14,15 @@ and supports the initial POC integration.
 
 ## Architecture
 
-- `prompts.py`: generic evaluation prompt and prompt versioning.
-- `ollama_provider.py`: communication with the local LLM provider.
-- `service.py`: evaluation orchestration, contract validation,
-  and bounded corrective retry.
-- `tests/`: automated validation and regression tests.
-- `notebooks/model_selection.ipynb`: experimental evidence
+- `prompts.py` defines the generic evaluation prompt and its version.
+- `ollama_provider.py` handles communication with the local LLM provider.
+- `service.py` orchestrates evaluation, validates judgments, and manages
+  the corrective retry.
+- `exceptions.py` defines the evaluation exception hierarchy and
+  distinguishes input, provider, and judgment validation failures.
+- `__init__.py` exposes the public evaluation interface.
+- `tests/` contains automated validation and regression tests.
+- `notebooks/model_selection.ipynb` documents the experimental evidence
   supporting the initial model selection.
 
 ## Local LLM Setup
@@ -46,21 +49,61 @@ curl http://localhost:11434/api/version
 
 ## Configuration
 
+The evaluation module supports environment-based configuration.
+All variables are optional and have defaults suitable for the
+initial local development setup.
+
 | Variable | Default | Description |
 |---|---|---|
-| EVALUATION_MODEL | qwen2.5:3b | LLM model identifier |
-| EVALUATION_BASE_URL | http://localhost:11434 | Ollama endpoint |
+| `EVALUATION_MODEL` | `qwen2.5:3b` | Ollama model identifier. |
+| `EVALUATION_BASE_URL` | `http://localhost:11434` | Ollama endpoint. |
+| `EVALUATION_TEMPERATURE` | `0.0` | Sampling temperature. Must be finite and non-negative. |
+| `EVALUATION_NUM_CTX` | `4096` | Context window size in tokens. Must be a positive integer. |
+| `EVALUATION_NUM_PREDICT` | `512` | Maximum generated tokens. Must be a positive integer. |
 
-When running the API inside Docker Desktop while Ollama runs
-on the host machine, use:
+Invalid inference settings raise `EvaluationProviderError`
+before an inference request is sent.
 
-```text
+The default temperature is set to zero to reduce sampling
+variability during evaluation. This does not guarantee identical
+results across executions or environments.
+
+### Example environment configuration
+
+```dotenv
+EVALUATION_MODEL=qwen2.5:3b
+EVALUATION_BASE_URL=http://localhost:11434
+EVALUATION_TEMPERATURE=0.0
+EVALUATION_NUM_CTX=4096
+EVALUATION_NUM_PREDICT=512
+```
+
+### Docker integration
+
+When the API runs inside Docker Desktop and Ollama runs on
+the host machine, use the following endpoint.
+
+```dotenv
 EVALUATION_BASE_URL=http://host.docker.internal:11434
 ```
 
-These variables must be passed to the API container.
-The shared Docker Compose configuration has not been modified
-by this module.
+The module reads configuration from the process environment.
+Environment variables must be explicitly passed to the API
+container or supplied through its runtime configuration.
+
+The shared Docker Compose configuration remains unchanged.
+
+### Configuration and version control
+
+Provider and inference settings can be adjusted independently
+for different development environments.
+
+The evaluation prompt and judgment schema remain under version
+control to preserve traceability and consistency with the
+Python validation contract.
+
+For reproducible model comparisons, record the inference
+settings alongside the model and prompt version.
 
 ## Public Interface
 
@@ -88,8 +131,9 @@ judgment = evaluate_question(
 | rubric | str | Non-empty question-specific evaluation criteria |
 | answers | list[str] | Non-empty list of non-empty candidate answers |
 
-Multiple answers can be associated with the same question,
-including additional clarification from follow-up interactions.
+The input contract accepts multiple answer transcripts associated
+with the same question, allowing future follow-up integration (P2)
+without changing the public evaluation interface.
 
 The Evaluation module receives text only.
 Audio processing and transcription are handled externally.
@@ -120,23 +164,44 @@ Python validates the assigned score without recalculating it.
 
 ## Error Handling
 
-The public interface exposes the following exceptions:
+The evaluation module exposes typed exceptions through its public interface.
 
 | Exception | Description |
 |---|---|
-| InvalidEvaluationInput | Invalid or incomplete evaluation input |
-| InvalidEvaluationResponse | Judgment does not satisfy the output contract |
-| EvaluationProviderError | LLM provider communication or response failure |
+| `InvalidEvaluationInput` | Invalid or incomplete evaluation input. |
+| `EvaluationProviderError` | Invalid provider configuration, communication failure, timeout, or invalid provider response. |
+| `InvalidEvaluationResponse` | Base exception for judgment contract violations. |
+| `EvaluationStructureError` | Invalid JSON, unexpected fields, missing fields, or incorrect field types. |
+| `EvaluationSemanticError` | Invalid field content, such as an empty or whitespace-only summary. |
+| `EvaluationBusinessRuleError` | Violation of the agreed scoring scale. |
 
-A malformed judgment triggers one corrective retry.
+The three specialized judgment exceptions inherit from
+`InvalidEvaluationResponse`. This preserves compatibility with existing
+error handlers and allows failures to be tracked separately by category.
 
-Provider failures and timeouts are propagated without an
-automatic retry.
+Semantic validation is limited to deterministic content checks.
+Assessing the correctness of an LLM judgment requires separate
+evaluation against reference cases.
+
+### Retry Policy
+
+A judgment contract violation triggers one corrective retry.
+
+If the second judgment is invalid, the specific exception from the
+second attempt is propagated to the caller.
+
+Invalid inputs and provider failures do not trigger a corrective retry.
 
 The request timeout is 120 seconds per provider attempt.
 
-Technical failures must not be interpreted as a candidate
-score of zero.
+### Scoring and Follow-Up Scope
+
+Scores of 0, 1, and 2 are valid evaluation outcomes.
+
+Technical failures must never be interpreted as a candidate score of zero.
+
+Follow-up eligibility and orchestration remain outside the current
+P1 scope and are reserved for P2.
 
 ## Prompt Versioning
 
@@ -172,7 +237,9 @@ docker run --rm --network none \
 Current validated result:
 
 ```text
-75 passed
+The test suite covers input validation, structured response parsing,
+exception classification, scoring constraints, provider failures,
+and corrective retry behavior.
 ```
 
 The automated tests use mocked provider responses and do not
@@ -183,7 +250,7 @@ require an active Ollama service.
 The Backend is responsible for:
 
 - Retrieving the question and its associated rubric.
-- Collecting candidate answers and follow-up transcripts.
+- Collecting candidate answer transcripts for each question.
 - Calling the public evaluation interface.
 - Handling evaluation failures.
 - Persisting successful judgments.
