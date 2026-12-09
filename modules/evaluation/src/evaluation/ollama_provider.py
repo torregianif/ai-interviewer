@@ -2,8 +2,10 @@ import json
 import math
 import os
 from dataclasses import dataclass
+from http.client import HTTPException
 from typing import Final
 from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from evaluation.exceptions import EvaluationProviderError
@@ -35,6 +37,44 @@ QUESTION_JUDGMENT_SCHEMA: Final = {
 class ProviderResponse:
     content: str
     model: str
+
+
+def _base_url() -> str:
+    """Validate the Ollama base URL before constructing a request."""
+    base_url = os.getenv("EVALUATION_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
+    error_message = (
+        "EVALUATION_BASE_URL must be an absolute HTTP(S) URL with a host "
+        "and a valid port, without credentials, query, fragment, or whitespace."
+    )
+
+    try:
+        # urlsplit strips some control characters; reject them before parsing.
+        if any(
+            char.isspace() or ord(char) < 32 or ord(char) == 127
+            for char in base_url
+        ):
+            raise ValueError("Whitespace or control characters in base URL.")
+
+        parsed = urlsplit(base_url)
+
+        # Accessing .port also validates numeric ports and their range.
+        port = parsed.port
+
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or "?" in base_url
+            or "#" in base_url
+            or parsed.netloc.endswith(":")
+            or port == 0
+        ):
+            raise ValueError("Invalid Ollama base URL.")
+
+    except ValueError as exc:
+        raise EvaluationProviderError(error_message) from exc
+
+    return base_url
 
 
 def _positive_int_env(name: str, default: int) -> int:
@@ -82,10 +122,7 @@ def request_question_judgment(
     # Environment-based configuration allows the model and host
     # to change without modifying the evaluation business logic.
     model = os.getenv("EVALUATION_MODEL", DEFAULT_MODEL)
-    base_url = os.getenv(
-        "EVALUATION_BASE_URL",
-        DEFAULT_BASE_URL,
-    ).rstrip("/")
+    base_url = _base_url()
 
     payload = {
         "model": model,
@@ -95,14 +132,14 @@ def request_question_judgment(
         "options": _inference_options(),
     }
 
-    request = Request(
-        f"{base_url}/api/chat",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-
     try:
+        request = Request(
+            f"{base_url}/api/chat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
         with urlopen(
             request,
             timeout=DEFAULT_TIMEOUT_SECONDS,
@@ -112,10 +149,11 @@ def request_question_judgment(
         content = result["message"]["content"]
         response_model = result["model"]
 
-    except (URLError, OSError, ValueError) as error:
+    except (URLError, OSError, ValueError, HTTPException) as error:
         raise EvaluationProviderError(
             "Unable to obtain a response from Ollama."
         ) from error
+
     except (KeyError, TypeError) as error:
         raise EvaluationProviderError(
             "Ollama returned an invalid response."

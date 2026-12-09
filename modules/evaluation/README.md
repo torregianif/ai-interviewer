@@ -56,13 +56,23 @@ initial local development setup.
 | Variable | Default | Description |
 |---|---|---|
 | `EVALUATION_MODEL` | `qwen2.5:3b` | Ollama model identifier. |
-| `EVALUATION_BASE_URL` | `http://localhost:11434` | Ollama endpoint. |
+| `EVALUATION_BASE_URL` | `http://localhost:11434` | Absolute HTTP(S) base URL with a host and an optional port from 1 to 65535. |
 | `EVALUATION_TEMPERATURE` | `0.0` | Sampling temperature. Must be finite and non-negative. |
 | `EVALUATION_NUM_CTX` | `4096` | Context window size in tokens. Must be a positive integer. |
 | `EVALUATION_NUM_PREDICT` | `512` | Maximum generated tokens. Must be a positive integer. |
 
 Invalid inference settings raise `EvaluationProviderError`
 before an inference request is sent.
+
+The base URL is validated before sending a request. Local hostnames, Docker
+hostnames, IPv6 literals, HTTPS, and reverse-proxy path prefixes are supported.
+Credentials, query strings, fragments, whitespace, and control characters are
+not supported in the base URL. A trailing slash is optional.
+
+Invalid URLs and request-construction failures raise `EvaluationProviderError`.
+HTTP protocol errors, including an interrupted response read, also raise
+`EvaluationProviderError` and preserve the original exception as their cause.
+These provider failures do not trigger a corrective LLM retry.
 
 The default temperature is set to zero to reduce sampling
 variability during evaluation. This does not guarantee identical

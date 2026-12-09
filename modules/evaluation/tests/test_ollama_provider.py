@@ -1,6 +1,7 @@
 import io
 import json
-from unittest.mock import Mock
+from http.client import BadStatusLine, HTTPException, IncompleteRead
+from unittest.mock import MagicMock, Mock
 from urllib.error import URLError
 
 import pytest
@@ -237,3 +238,155 @@ def test_invalid_inference_settings_skip_request(monkeypatch, name, value):
         request_question_judgment(MESSAGES)
 
     mocked_urlopen.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "http://[::1",
+        "http://localhost:not-a-port",
+        "http://localhost:65536",
+        "http://localhost:0",
+        "http://localhost:",
+        "",
+        "localhost:11434",
+        "ftp://localhost:11434",
+        "http:///api",
+        "http://user:password@localhost:11434",
+        "http://localhost:11434?token=value",
+        "http://localhost:11434?",
+        "http://localhost:11434#fragment",
+        "http://localhost:11434#",
+        " http://localhost:11434",
+        "http://local host:11434",
+        "http://localhost:11434\n",
+        "http://localhost:11434/\x01",
+        "http://localhost:11434/\x7f",
+    ],
+)
+def test_invalid_base_url_raises_provider_error_before_request(
+    monkeypatch,
+    base_url,
+):
+    """Configuration failures honor the public exception contract offline."""
+    monkeypatch.setenv("EVALUATION_BASE_URL", base_url)
+
+    mocked_urlopen = Mock()
+    monkeypatch.setattr(ollama_provider, "urlopen", mocked_urlopen)
+
+    with pytest.raises(
+        EvaluationProviderError,
+        match="EVALUATION_BASE_URL",
+    ) as captured:
+        request_question_judgment(MESSAGES)
+
+    assert isinstance(captured.value.__cause__, ValueError)
+    mocked_urlopen.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("base_url", "expected_url"),
+    [
+        (
+            "http://localhost:11434/",
+            "http://localhost:11434/api/chat",
+        ),
+        (
+            "http://host.docker.internal:11434",
+            "http://host.docker.internal:11434/api/chat",
+        ),
+        (
+            "http://[::1]:11434",
+            "http://[::1]:11434/api/chat",
+        ),
+        (
+            "https://ollama.example",
+            "https://ollama.example/api/chat",
+        ),
+        (
+            "https://ollama.example/proxy/",
+            "https://ollama.example/proxy/api/chat",
+        ),
+    ],
+)
+def test_valid_base_urls_preserve_endpoint(
+    monkeypatch,
+    base_url,
+    expected_url,
+):
+    """Retain local, Docker, IPv6, HTTPS, and reverse-proxy configurations."""
+    monkeypatch.setenv("EVALUATION_BASE_URL", base_url)
+
+    mocked_urlopen = mock_provider_response(
+        monkeypatch,
+        {
+            "model": "qwen2.5:3b",
+            "message": {"content": VALID_CONTENT},
+        },
+    )
+
+    request_question_judgment(MESSAGES)
+
+    assert mocked_urlopen.call_args.args[0].full_url == expected_url
+
+
+def test_request_construction_errors_honor_provider_contract(monkeypatch):
+    """Wrap construction failures as well as failures during transport."""
+    error = ValueError("Invalid request URL")
+
+    monkeypatch.setenv(
+        "EVALUATION_BASE_URL",
+        "http://localhost:11434",
+    )
+    monkeypatch.setattr(
+        ollama_provider,
+        "Request",
+        Mock(side_effect=error),
+    )
+
+    mocked_urlopen = Mock()
+    monkeypatch.setattr(ollama_provider, "urlopen", mocked_urlopen)
+
+    with pytest.raises(EvaluationProviderError) as captured:
+        request_question_judgment(MESSAGES)
+
+    assert captured.value.__cause__ is error
+    mocked_urlopen.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        HTTPException("HTTP failure"),
+        BadStatusLine("invalid status line"),
+    ],
+)
+def test_http_protocol_errors_honor_provider_contract(monkeypatch, error):
+    """Expose HTTP protocol failures through the documented exception."""
+    mocked_urlopen = Mock(side_effect=error)
+    monkeypatch.setattr(ollama_provider, "urlopen", mocked_urlopen)
+
+    with pytest.raises(EvaluationProviderError) as captured:
+        request_question_judgment(MESSAGES)
+
+    assert captured.value.__cause__ is error
+    assert mocked_urlopen.call_count == 1
+
+
+def test_interrupted_response_read_honors_provider_contract(monkeypatch):
+    """Exercise IncompleteRead after opening the response successfully."""
+    error = IncompleteRead(b'{"model":', 10)
+
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.read.side_effect = error
+
+    mocked_urlopen = Mock(return_value=response)
+    monkeypatch.setattr(ollama_provider, "urlopen", mocked_urlopen)
+
+    with pytest.raises(EvaluationProviderError) as captured:
+        request_question_judgment(MESSAGES)
+
+    assert captured.value.__cause__ is error
+    assert mocked_urlopen.call_count == 1
+    response.__exit__.assert_called_once()
