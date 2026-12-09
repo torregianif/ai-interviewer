@@ -292,18 +292,18 @@
             "format": "uuid",
             "title": "Id"
           },
-          "candidate_id": {
+          "candidateId": {
             "type": "string",
             "format": "uuid",
-            "title": "Candidate Id"
+            "title": "Candidateid"
           },
-          "answer_time_seconds": {
+          "answerTimeSeconds": {
             "type": "integer",
-            "title": "Answer Time Seconds"
+            "title": "Answertimeseconds"
           },
-          "max_follow_ups": {
+          "maxFollowUps": {
             "type": "integer",
-            "title": "Max Follow Ups"
+            "title": "Maxfollowups"
           },
           "questions": {
             "items": {
@@ -316,9 +316,9 @@
         "type": "object",
         "required": [
           "id",
-          "candidate_id",
-          "answer_time_seconds",
-          "max_follow_ups",
+          "candidateId",
+          "answerTimeSeconds",
+          "maxFollowUps",
           "questions"
         ],
         "title": "CreateInterviewResponse"

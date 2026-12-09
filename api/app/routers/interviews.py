@@ -80,11 +80,10 @@ class InterviewQuestionItem(BaseModel):
 
 
 class CreateInterviewResponse(BaseModel):
-    # snake_case on purpose: this is the contract agreed in the spec.
     id: UUID
-    candidate_id: UUID
-    answer_time_seconds: int
-    max_follow_ups: int
+    candidateId: UUID
+    answerTimeSeconds: int
+    maxFollowUps: int
     questions: list[InterviewQuestionItem]
 
 
@@ -111,9 +110,9 @@ def create_interview(
     created = service.create_interview(request.candidate(), request.role())
     return CreateInterviewResponse(
         id=created.id,
-        candidate_id=created.candidate_id,
-        answer_time_seconds=created.answer_time_seconds,
-        max_follow_ups=created.max_follow_ups,
+        candidateId=created.candidate_id,
+        answerTimeSeconds=created.answer_time_seconds,
+        maxFollowUps=created.max_follow_ups,
         questions=[
             InterviewQuestionItem(id=q.id, position=q.position, text=q.text)
             for q in created.questions

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Protocol
 import uuid
 
@@ -122,6 +123,7 @@ class SQLAlchemyInterviewRepository:
             skills=new.skills,
             source=new.source,
             status=new.status,
+            started_at=datetime.now(timezone.utc),
             question_limit=new.question_limit,
             answer_time_seconds=new.answer_time_seconds,
             max_follow_ups=new.max_follow_ups,

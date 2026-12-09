@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from datetime import datetime, timezone
 import json
 from uuid import UUID, uuid4
 
@@ -162,13 +163,13 @@ def test_create_interview_with_predefined_role_uses_bank_questions() -> None:
     payload = response.json()
     assert set(payload) == {
         "id",
-        "candidate_id",
-        "answer_time_seconds",
-        "max_follow_ups",
+        "candidateId",
+        "answerTimeSeconds",
+        "maxFollowUps",
         "questions",
     }
-    assert payload["answer_time_seconds"] == 90
-    assert payload["max_follow_ups"] == 2
+    assert payload["answerTimeSeconds"] == 90
+    assert payload["maxFollowUps"] == 2
     assert [q["text"] for q in payload["questions"]] == [
         "Bank question 1",
         "Bank question 2",
@@ -426,9 +427,9 @@ def test_create_interview_registered_in_openapi() -> None:
     response_schema = schema["components"]["schemas"]["CreateInterviewResponse"]
     assert set(response_schema["properties"]) == {
         "id",
-        "candidate_id",
-        "answer_time_seconds",
-        "max_follow_ups",
+        "candidateId",
+        "answerTimeSeconds",
+        "maxFollowUps",
         "questions",
     }
     question_schema = schema["components"]["schemas"]["InterviewQuestionItem"]
@@ -504,7 +505,9 @@ def test_create_interview_integration_persists_predefined_interview(
         )
         session.commit()
 
+    before = datetime.now(timezone.utc)
     response = db_client(sqlite_session_factory).post("/interviews", json=PREDEFINED_BODY)
+    after = datetime.now(timezone.utc)
 
     assert response.status_code == 201
     payload = response.json()
@@ -513,12 +516,14 @@ def test_create_interview_integration_persists_predefined_interview(
     with sqlite_session_factory() as session:
         interview = session.get(Interview, UUID(payload["id"]))
         assert interview is not None
-        assert interview.candidate_id == UUID(payload["candidate_id"])
+        assert interview.candidate_id == UUID(payload["candidateId"])
         assert interview.role_id == ROLE_ID
         assert interview.role_name == "Data Scientist"
         assert interview.source == "bank"
         assert interview.status == "created"
-        assert interview.started_at is None
+        assert interview.started_at is not None
+        # SQLite strips timezone information from persisted datetimes.
+        assert before <= interview.started_at.replace(tzinfo=timezone.utc) <= after
         assert (interview.question_limit, interview.answer_time_seconds, interview.max_follow_ups) == (
             2,
             60,
@@ -546,9 +551,11 @@ def test_create_interview_integration_persists_predefined_interview(
 def test_create_interview_integration_persists_custom_interview(
     sqlite_session_factory: sessionmaker[Session],
 ) -> None:
+    before = datetime.now(timezone.utc)
     response = db_client(sqlite_session_factory, FakeQuestionGenerator()).post(
         "/interviews", json=CUSTOM_BODY
     )
+    after = datetime.now(timezone.utc)
 
     assert response.status_code == 201
     with sqlite_session_factory() as session:
@@ -558,6 +565,8 @@ def test_create_interview_integration_persists_custom_interview(
         assert interview.role_name == "Plumber"
         assert json.loads(interview.skills or "") == ["Leak detection"]
         assert interview.source == "generated"
+        assert interview.started_at is not None
+        assert before <= interview.started_at.replace(tzinfo=timezone.utc) <= after
     # A custom role never becomes a predefined role.
     with sqlite_session_factory() as session:
         assert session.scalar(select(func.count()).select_from(Role)) == 1
