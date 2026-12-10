@@ -654,3 +654,64 @@ def test_create_interview_integration_rolls_back_when_a_write_fails(
 
     assert response.status_code == 500
     assert row_counts(sqlite_session_factory) == (0, 0, 0)
+
+
+def test_submit_answer_advances_once_and_replays(sqlite_session_factory, tmp_path, monkeypatch):
+    from app.models import InterviewTurn
+
+    monkeypatch.setenv("AUDIO_DIR", str(tmp_path))
+    client = db_client(sqlite_session_factory, FakeQuestionGenerator())
+    interview = client.post("/interviews", json=CUSTOM_BODY).json()
+    first, second = interview["questions"]
+    base = f"/interviews/{interview['id']}/questions"
+    key = str(uuid4())
+    form = {"endedBy": "timer", "clientTurnId": key, "answerType": "normal"}
+    files = {"audio": ("recording.webm", b"sample audio", "audio/webm;codecs=opus")}
+
+    def post(question, **overrides):
+        return client.post(f"{base}/{question['id']}/answer", data=form | overrides, files=files)
+
+    assert post(second).status_code == 409
+    assert post(first, answerType="follow_up_answer").status_code == 409
+    response = post(first)
+    assert response.status_code == 201
+    assert response.json()["nextAction"] == {"action": "next question", "question": second["text"]}
+    assert post(first, clientTurnId=str(uuid4())).status_code == 409
+    assert post(first, endedBy="button").status_code == 409
+    assert post(second).status_code == 409
+    assert post(second, endedBy="button", clientTurnId=str(uuid4())).json()["nextAction"] == {
+        "action": "next question", "question": None,
+    }
+    assert post(first).json() == response.json()
+    assert len(list(tmp_path.iterdir())) == 2
+    with sqlite_session_factory() as session:
+        turn = session.get(InterviewTurn, UUID(response.json()["turnId"]))
+        assert (turn.sequence, turn.kind, turn.speaker, turn.ended_by) == (1, "answer", "candidate", "timer")
+        assert (tmp_path / turn.audio_url).read_bytes() == b"sample audio"
+
+
+def test_answer_accepts_pending_follow_up(sqlite_session_factory, monkeypatch, tmp_path):
+    from app.models import InterviewTurn
+
+    monkeypatch.setenv("AUDIO_DIR", str(tmp_path))
+    client = db_client(sqlite_session_factory, FakeQuestionGenerator())
+    interview = client.post("/interviews", json=CUSTOM_BODY).json()
+    first, second = interview["questions"]
+    with sqlite_session_factory() as session:
+        for sequence, speaker, kind in [(1, "candidate", "answer"), (2, "interviewer", "follow_up_question")]:
+            session.add(InterviewTurn(id=uuid4(), interview_question_id=UUID(first["id"]),
+                                      sequence=sequence, speaker=speaker, kind=kind))
+        session.commit()
+    url = f"/interviews/{interview['id']}/questions/{first['id']}/answer"
+    form = {"endedBy": "button", "clientTurnId": str(uuid4()), "answerType": "follow_up_answer"}
+    files = {"audio": ("a.ogg", b"sample", "audio/ogg")}
+    assert client.post(url, json=form).status_code == 422
+    assert client.post(url, data=form, files={"audio": ("a.txt", b"x", "text/plain")}).status_code == 415
+    assert client.post(url, data=form, files={"audio": ("a.ogg", b"", "audio/ogg")}).status_code == 422
+    assert client.post(url.replace(interview["id"], str(uuid4())), data=form, files=files).status_code == 404
+    result = client.post(url, data=form, files=files)
+    assert result.status_code == 201
+    assert result.json()["nextAction"]["question"] == second["text"]
+    with sqlite_session_factory() as session:
+        turn = session.get(InterviewTurn, UUID(result.json()["turnId"]))
+        assert (turn.sequence, turn.kind) == (3, "follow_up_answer")

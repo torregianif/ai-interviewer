@@ -70,6 +70,7 @@ model InterviewQuestion {
   turns          InterviewTurn[]
   judgments      JudgmentQuestion[]
 
+  @@index([interviewId, position, id], map: "interview_question_interview_position_idx")
   @@map("interview_question")
 }
 
@@ -81,9 +82,15 @@ model InterviewTurn {
   kind                String
   transcript          String?
   audioUrl            String?           @map("audio_url")
+  clientTurnId        String?           @unique @map("client_turn_id") @db.Uuid
+  endedBy             String?           @map("ended_by")
+  audioSha256         String?           @map("audio_sha256")
+  nextAction          String?           @map("next_action")
+  nextQuestion        String?           @map("next_question")
   durationSeconds     Int?              @map("duration_seconds")
   interviewQuestion   InterviewQuestion @relation(fields: [interviewQuestionId], references: [id])
 
+  @@index([interviewQuestionId, sequence], map: "interview_turn_question_sequence_idx")
   @@map("interview_turn")
 }
 

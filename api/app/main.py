@@ -8,20 +8,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.errors import UnhandledErrorMiddleware, register_exception_handlers
-from app.routers import interviews, metrics, roles, settings
+from app.audio import audio_directory
+from app.routers import answers, interviews, metrics, roles, settings
 
 OPENAPI_PATH = Path(__file__).resolve().parents[1] / "openapi.json"
 
 
 class HealthResponse(BaseModel):
     status: str
-
-
-def audio_directory() -> Path:
-    configured = os.environ.get("AUDIO_DIR")
-    if configured:
-        return Path(configured)
-    return Path(__file__).resolve().parents[1] / "audio"
 
 
 def cors_origins() -> list[str]:
@@ -56,6 +50,7 @@ def create_app() -> FastAPI:
     )
     application.include_router(roles.router)
     application.include_router(interviews.router)
+    application.include_router(answers.router)
     application.include_router(settings.router)
     application.include_router(metrics.router)
     register_exception_handlers(application)
