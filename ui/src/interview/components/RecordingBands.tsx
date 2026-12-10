@@ -31,7 +31,10 @@ export function RecordingBands({ stream }: RecordingBandsProps) {
     const step = Math.max(1, Math.floor(bins.length / BAND_COUNT));
     let frame = 0;
 
+    let cancelled = false;
+
     const paint = () => {
+      if (cancelled) return;
       analyser.getByteFrequencyData(bins);
       bars.current.forEach((bar, index) => {
         if (!bar) return;
@@ -41,9 +44,15 @@ export function RecordingBands({ stream }: RecordingBandsProps) {
       frame = requestAnimationFrame(paint);
     };
 
-    void context.resume().then(paint);
+    void context
+      .resume()
+      .then(() => {
+        if (!cancelled) paint();
+      })
+      .catch(() => undefined);
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(frame);
       source.disconnect();
       void context.close();

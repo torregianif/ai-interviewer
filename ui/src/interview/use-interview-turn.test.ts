@@ -47,6 +47,17 @@ describe("useInterviewTurn", () => {
     expect(result.current.phase).toBe("complete");
   });
 
+  it("returns to the same question when recording stops unexpectedly", () => {
+    const { result } = renderHook(() => useInterviewTurn(questions));
+
+    act(() => result.current.begin());
+    act(() => result.current.halt());
+
+    expect(result.current.phase).toBe("reading");
+    expect(result.current.turnNumber).toBe(1);
+    expect(result.current.current?.text).toBe("First question");
+  });
+
   it("is already complete when there are no questions", () => {
     const { result } = renderHook(() => useInterviewTurn([]));
 

@@ -3,13 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InterviewPage } from "./InterviewPage";
 import type { InterviewQuestion } from "./types";
 
-const control = vi.hoisted(() => ({ fail: false }));
+const control = vi.hoisted(() => ({
+  fail: false,
+  report: null as ((message: string) => void) | null,
+}));
 
 vi.mock("./use-answer-recorder", async () => {
   const { useState: useRecorderState } = await import("react");
   return {
     useAnswerRecorder: () => {
       const [error, setError] = useRecorderState<string | null>(null);
+      control.report = setError;
       const open = async () => {
         if (control.fail) {
           setError("Allow microphone access to record your answer.");
@@ -57,6 +61,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   control.fail = false;
+  control.report = null;
   vi.useRealTimers();
 });
 
@@ -131,5 +136,18 @@ describe("InterviewPage", () => {
     });
 
     expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+  });
+
+  it("stays on the question when recording stops unexpectedly", async () => {
+    render(<InterviewPage questions={questions} answerTimeSeconds={60} />);
+    await admit();
+    await elapse(3000);
+
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    act(() => control.report?.("The recording stopped. Try again."));
+
+    expect(screen.getByRole("heading", { name: "First question" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
   });
 });

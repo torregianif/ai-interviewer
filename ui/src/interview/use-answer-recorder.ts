@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export const MICROPHONE_ERROR = "Allow microphone access to record your answer.";
+export const RECORDING_STOPPED = "The recording stopped. Try again.";
 
 export function useAnswerRecorder() {
   const [error, setError] = useState<string | null>(null);
@@ -10,6 +11,7 @@ export function useAnswerRecorder() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const starting = useRef(false);
+  const stopping = useRef(false);
   const alive = useRef(true);
   const take = useRef(0);
 
@@ -22,6 +24,7 @@ export function useAnswerRecorder() {
   const stop = useCallback(() => {
     const recorder = recorderRef.current;
     if (!recorder || recorder.state === "inactive") return;
+    stopping.current = true;
     recorder.stop();
     setRecording(false);
   }, []);
@@ -52,6 +55,7 @@ export function useAnswerRecorder() {
   const start = useCallback(async () => {
     if (starting.current) return false;
     starting.current = true;
+    stopping.current = false;
     const takeId = (take.current += 1);
     setError(null);
     setClip(null);
@@ -64,10 +68,25 @@ export function useAnswerRecorder() {
       streamRef.current = stream;
       const recorder = new MediaRecorder(stream);
       const chunks: Blob[] = [];
+      const fail = () => {
+        stopping.current = false;
+        releaseStream();
+        recorderRef.current = null;
+        if (!alive.current || take.current !== takeId) return;
+        setClip(null);
+        setRecording(false);
+        setError(RECORDING_STOPPED);
+      };
       recorder.addEventListener("dataavailable", (event) => {
         if (event.data.size > 0) chunks.push(event.data);
       });
+      recorder.addEventListener("error", fail);
       recorder.addEventListener("stop", () => {
+        if (!stopping.current) {
+          fail();
+          return;
+        }
+        stopping.current = false;
         releaseStream();
         recorderRef.current = null;
         if (!alive.current || take.current !== takeId) return;

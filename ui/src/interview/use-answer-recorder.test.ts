@@ -1,13 +1,17 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MICROPHONE_ERROR, useAnswerRecorder } from "./use-answer-recorder";
+import { MICROPHONE_ERROR, RECORDING_STOPPED, useAnswerRecorder } from "./use-answer-recorder";
 
 class FakeMediaRecorder {
   state: RecordingState = "inactive";
   mimeType = "audio/webm";
   private listeners: Record<string, Array<(event: Event) => void>> = {};
 
-  constructor(readonly stream: MediaStream) {}
+  constructor(readonly stream: MediaStream) {
+    FakeMediaRecorder.latest = this;
+  }
+
+  static latest: FakeMediaRecorder | null = null;
 
   addEventListener(type: string, listener: (event: Event) => void) {
     this.listeners[type] ??= [];
@@ -20,12 +24,15 @@ class FakeMediaRecorder {
 
   stop() {
     this.state = "inactive";
-    const dataEvent = new Event("dataavailable");
-    Object.defineProperty(dataEvent, "data", {
-      value: new Blob(["clip"], { type: "audio/webm" }),
-    });
-    this.listeners.dataavailable?.forEach((listener) => listener(dataEvent));
-    this.listeners.stop?.forEach((listener) => listener(new Event("stop")));
+    this.emit("dataavailable", new Blob(["clip"], { type: "audio/webm" }));
+    this.emit("stop");
+  }
+
+  emit(type: string, data?: Blob) {
+    if (type === "stop" || type === "error") this.state = "inactive";
+    const event = new Event(type);
+    if (data) Object.defineProperty(event, "data", { value: data });
+    this.listeners[type]?.forEach((listener) => listener(event));
   }
 }
 
@@ -63,6 +70,24 @@ describe("useAnswerRecorder", () => {
     expect(result.current.clip).toBeInstanceOf(Blob);
     expect(result.current.clip?.size).toBeGreaterThan(0);
     expect(stopTrack).toHaveBeenCalledOnce();
+  });
+
+  it("reports an unexpected stop and keeps no clip", async () => {
+    const { result } = renderHook(() => useAnswerRecorder());
+
+    await act(async () => {
+      await result.current.start();
+    });
+
+    act(() => {
+      FakeMediaRecorder.latest?.emit("error");
+      FakeMediaRecorder.latest?.emit("stop");
+    });
+
+    expect(result.current.recording).toBe(false);
+    expect(result.current.clip).toBeNull();
+    expect(result.current.error).toBe(RECORDING_STOPPED);
+    expect(stopTrack).toHaveBeenCalled();
   });
 
   it("stays idle and reports an error when the microphone is denied", async () => {

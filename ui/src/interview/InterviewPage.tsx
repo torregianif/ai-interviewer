@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnswerControls } from "./components/AnswerControls";
 import { CandidateTile } from "./components/CandidateTile";
 import { InterviewBriefing } from "./components/InterviewBriefing";
@@ -19,11 +19,13 @@ export const InterviewPage = memo(function InterviewPage({
 }: InterviewPageProps) {
   const [admitted, setAdmitted] = useState(false);
   const [arming, setArming] = useState(false);
-  const { phase, current, turnNumber, total, begin, finish } = useInterviewTurn(questions);
+  const { phase, current, turnNumber, total, begin, halt, finish } = useInterviewTurn(questions);
   const { error, stream, enable, start, stop: stopRecorder, clear } = useAnswerRecorder();
   const phaseRef = useRef(phase);
+  const errorRef = useRef(error);
   const beginLock = useRef(false);
   phaseRef.current = phase;
+  errorRef.current = error;
 
   const beginRecording = useCallback(async () => {
     if (beginLock.current || phaseRef.current !== "reading") return;
@@ -37,12 +39,16 @@ export const InterviewPage = memo(function InterviewPage({
   }, [begin, start]);
 
   const finishAnswer = useCallback(() => {
-    if (phaseRef.current !== "recording") return;
+    if (phaseRef.current !== "recording" || errorRef.current) return;
     phaseRef.current = "reading";
     stopRecorder();
     clear();
     finish();
   }, [clear, finish, stopRecorder]);
+
+  useEffect(() => {
+    if (phase === "recording" && error) halt();
+  }, [error, halt, phase]);
 
   const onElapsed = useCallback(() => {
     if (phaseRef.current === "reading") {
@@ -52,7 +58,7 @@ export const InterviewPage = memo(function InterviewPage({
     finishAnswer();
   }, [beginRecording, finishAnswer]);
 
-  const live = admitted && (phase === "reading" || phase === "recording");
+  const live = admitted && error === null && (phase === "reading" || phase === "recording");
   const remaining = useAnswerTimer(
     phase === "recording" ? answerTimeSeconds : READ_BEAT_SECONDS,
     live,
