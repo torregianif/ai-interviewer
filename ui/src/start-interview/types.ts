@@ -20,6 +20,8 @@ export type RoleOption = {
   name: string;
 };
 
+export type RolesRequestStatus = "pending" | "error" | "success";
+
 export type StartInterviewValues = {
   firstName: string;
   lastName: string;

@@ -5,28 +5,23 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
-  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
-  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
-  UseMutationOptions,
-  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   ErrorResponse,
-  SettingsResponse,
-  SettingsUpdateRequest
+  SettingsResponse
 } from '.././models';
 
 import { customInstance } from '../../mutator/custom-instance';
@@ -129,68 +124,3 @@ export function useGetSettings<TData = Awaited<ReturnType<typeof getSettings>>, 
 
 
 
-/**
- * Change the defaults used by the next interview. Existing interviews keep theirs.
- * @summary Update Settings
- */
-export const updateSettings = (
-    settingsUpdateRequest: SettingsUpdateRequest,
- options?: SecondParameter<typeof customInstance>,) => {
-      
-      
-      return customInstance<SettingsResponse>(
-      {url: `/settings`, method: 'PATCH',
-      headers: {'Content-Type': 'application/json', },
-      data: settingsUpdateRequest
-    },
-      options);
-    }
-  
-
-
-export const getUpdateSettingsMutationOptions = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSettings>>, TError,{data: SettingsUpdateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateSettings>>, TError,{data: SettingsUpdateRequest}, TContext> => {
-
-const mutationKey = ['updateSettings'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSettings>>, {data: SettingsUpdateRequest}> = (props) => {
-          const {data} = props ?? {};
-
-          return  updateSettings(data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UpdateSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateSettings>>>
-    export type UpdateSettingsMutationBody = SettingsUpdateRequest
-    export type UpdateSettingsMutationError = ErrorType<ErrorResponse>
-
-    /**
- * @summary Update Settings
- */
-export const useUpdateSettings = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSettings>>, TError,{data: SettingsUpdateRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updateSettings>>,
-        TError,
-        {data: SettingsUpdateRequest},
-        TContext
-      > => {
-
-      const mutationOptions = getUpdateSettingsMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    
