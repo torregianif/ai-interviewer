@@ -38,6 +38,7 @@ from reference_dataset import (
     evaluation_input,
     load_reference_dataset,
 )
+from evaluation import service as evaluation_service
 
 
 KNOWN_EVALUATION_ERRORS = (
@@ -163,6 +164,29 @@ def _configuration() -> dict[str, Any]:
     }
 
 
+def _initial_system_prompt_sha256(
+    question: dict[str, Any],
+    case: dict[str, Any],
+) -> str:
+    """Hash the initial system prompt built by the evaluation service."""
+    messages = evaluation_service.build_question_messages(
+        **evaluation_input(question, case)
+    )
+
+    system_prompts = [
+        message.get("content")
+        for message in messages
+        if message.get("role") == "system"
+    ]
+
+    if len(system_prompts) != 1 or not isinstance(system_prompts[0], str):
+        raise ValueError("Expected exactly one textual system prompt")
+
+    return hashlib.sha256(
+        system_prompts[0].encode("utf-8")
+    ).hexdigest()
+
+
 def _git_state() -> dict[str, Any]:
     root = Path(__file__).resolve().parents[3]
     try:
@@ -221,6 +245,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Benchmark setup failed: {error}", file=sys.stderr)
         return 1
 
+    configuration = _configuration()
+    configuration["initial_system_prompt_sha256"] = (
+        _initial_system_prompt_sha256(*selected[0])
+    )
+
     canonical_data = json.dumps(dataset, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "_" + uuid4().hex[:12]
     report_path = args.output_dir / f"question_benchmark_{run_id}.json"
@@ -241,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
             "repetitions": args.repetitions,
         },
         "planned_evaluations": len(selected) * args.repetitions,
-        "configuration": _configuration(),
+        "configuration": configuration,
         "git": _git_state(),
         "results": [],
         "metrics": summarize_results([], expected_repetitions=args.repetitions),

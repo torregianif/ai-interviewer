@@ -3,6 +3,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 import importlib.util
+import hashlib
 from io import StringIO
 import json
 from pathlib import Path
@@ -269,6 +270,95 @@ class QuestionBenchmarkTests(unittest.TestCase):
         self.assertEqual(report["status"], "interrupted")
         self.assertEqual(len(report["results"]), 1)
         self.assertEqual(report["run_error"]["type"], "KeyboardInterrupt")
+
+
+    def test_cli_records_runtime_system_prompt_hash(self):
+        experimental_prompt = "Experimental candidate-3 system prompt"
+        original_builder = benchmark.evaluation_service.build_question_messages
+
+        def experimental_builder(**kwargs):
+            messages = original_builder(**kwargs)
+            messages[0]["content"] = experimental_prompt
+            return messages
+
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(
+                benchmark.evaluation_service,
+                "build_question_messages",
+                side_effect=experimental_builder,
+            ), patch.object(
+                benchmark,
+                "evaluate_question",
+                return_value=self.judgment(1),
+            ), patch.object(
+                benchmark,
+                "_git_state",
+                return_value={},
+            ), redirect_stdout(StringIO()):
+                exit_code = benchmark.main([
+                    "--case-ids", "REF-002",
+                    "--output-dir", directory,
+                ])
+
+            report_path = next(Path(directory).glob("*.json"))
+            report = json.loads(
+                report_path.read_text(encoding="utf-8")
+            )
+
+        expected_hash = hashlib.sha256(
+            experimental_prompt.encode("utf-8")
+        ).hexdigest()
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(
+            report["configuration"]["initial_system_prompt_sha256"],
+            expected_hash,
+        )
+
+
+    def test_cli_aborts_when_checkpoint_write_fails(self):
+        """A checkpoint failure must not be reported as a successful run."""
+        real_write = benchmark._write_report
+        write_count = 0
+
+        def fail_second_write(path, report):
+            nonlocal write_count
+            write_count += 1
+
+            if write_count == 2:
+                raise OSError("Simulated checkpoint failure")
+
+            return real_write(path, report)
+
+        evaluator = Mock(return_value=self.judgment(0))
+
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(
+                benchmark, "evaluate_question", evaluator
+            ), patch.object(
+                benchmark, "_write_report",
+                side_effect=fail_second_write
+            ), patch.object(
+                benchmark, "_git_state", return_value={}
+            ), redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+
+                exit_code = benchmark.main([
+                    "--case-ids", "REF-001",
+                    "--output-dir", directory,
+                ])
+
+            report_path = next(Path(directory).glob("*.json"))
+            report = json.loads(
+                report_path.read_text(encoding="utf-8")
+            )
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(evaluator.call_count, 1)
+        self.assertEqual(write_count, 3)
+        self.assertEqual(report["status"], "aborted")
+        self.assertEqual(report["run_error"]["type"], "OSError")
+        self.assertEqual(report["metrics"]["attempts"], 1)
+        self.assertEqual(report["results"][0]["actual_score"], 0)
 
 
 if __name__ == "__main__":

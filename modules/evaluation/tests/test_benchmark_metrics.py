@@ -187,6 +187,19 @@ class BenchmarkMetricsTests(unittest.TestCase):
         self.assertEqual(summarize_results(iter(enriched)), summarize_results(original))
         self.assertEqual(enriched, snapshot)
 
+    def test_successful_judgment_rejects_error_metadata(self):
+        for error_type in ("EvaluationProviderError", ""):
+            with self.subTest(error_type=error_type):
+                invalid = row(
+                    status="ok",
+                    expected=2,
+                    actual=2,
+                    error_type=error_type,
+                )
+
+                with self.assertRaisesRegex(ValueError, "error_type"):
+                    summarize_results([invalid])
+
 
 if __name__ == "__main__":
     unittest.main()

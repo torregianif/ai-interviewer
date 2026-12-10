@@ -24,7 +24,9 @@ and supports the initial POC integration.
   distinguishes input, provider, and judgment validation failures.
 - `__init__.py` exposes the public evaluation interface.
 - `tests/` contains automated validation and regression tests.
-- `notebooks/model_selection.ipynb` documents the initial model comparison.
+- `notebooks/model_selection.ipynb` documents the initial and extended
+  model selection experiments, prompt comparisons, scoring disagreements,
+  and the final POC model selection rationale.
 - `benchmarks/` contains the reference dataset, runner, metrics, and instructions
   for reproducible development comparisons.
 
@@ -49,10 +51,22 @@ extra; inference is mocked in unit tests.
 ## Local LLM Setup
 
 The selected local model for the question-evaluation P1 is `qwen2.5:3b`,
-executed through Ollama. The recorded development comparison favored this
-configuration for completion rate, reference agreement, and observed latency.
-See [benchmark evidence and limitations](benchmarks/README.md#recorded-development-comparison).
-The model remains configurable.
+executed through Ollama.
+
+In the extended development comparison, Qwen 2.5 3B and Qwen 2.5 7B
+each matched 10 of 12 proposed reference scores using the candidate-2
+prompt. Qwen 3B had lower observed mean evaluator latency (7.92 s
+versus 14.58 s) on the tested local hardware.
+
+Qwen 3B also matched 2 of 3 supplemental references, giving 12/15
+matches across two nonoverlapping candidate-2 runs. The reference
+labels remain proposed, and these results do not establish general
+scoring accuracy.
+
+The selected model remains configurable. See the
+[Model Selection Notebook](notebooks/model_selection.ipynb) for detailed
+experimental evidence and the [benchmark documentation](benchmarks/README.md)
+for the dataset and reproducibility constraints.
 
 Install Ollama and download the model:
 
@@ -315,22 +329,35 @@ of the cross-module integration.
 
 ## Model Selection Evidence
 
-See the [Model Selection Notebook](notebooks/model_selection.ipynb) for the
-initial experiment and the [benchmark README](benchmarks/README.md) for dataset
-contracts, execution commands, and the subsequent development comparison.
+The [Model Selection Notebook](notebooks/model_selection.ipynb) is the
+primary experimental record. It documents:
 
-The notebook documents:
+- Initial local inference experiments and model selection.
+- Candidate-1, candidate-2, and experimental candidate-3 prompt behavior.
+- Controlled comparisons of Qwen 2.5 3B, Qwen 2.5 7B, and DeepSeek R1 7B.
+- Case-level agreement and observed latency.
+- Qualitative analysis of scoring disagreements.
+- Model selection rationale, experimental constraints, and known limitations.
 
-- Preliminary DeepSeek R1 7B and Qwen 2.5 3B comparison.
-- Observed latency and generated token counts.
-- Semantic and behavioral reference cases.
-- Structured output validation.
-- Model selection rationale.
-- Experimental limitations.
-- Optional live evaluation replay.
+The [benchmark documentation](benchmarks/README.md) describes the
+reference dataset, metrics, runner, report metadata, and reproduction
+commands. Original run observations are stored in versioned JSON reports.
 
-The recorded results support initial model selection rather
-than establishing general model accuracy.
+The candidate-3 prompt was experimental and was not adopted.
+The current production prompt remains `question-evaluation-v2-candidate-2`.
+
+A new benchmark report records the SHA-256 of the initial system prompt
+constructed by the evaluation service. This identifies the initial
+instructions, not additional instructions introduced during a corrective
+retry. Historical reports generated before this change do not contain
+that field.
+
+Reference labels are proposed and the dataset was used during prompt
+development. Reported score agreement must not be interpreted as
+independent model accuracy, hiring validity, or freedom from bias.
+
+The production package has separate automated testing and coverage
+evidence. Test coverage does not establish semantic judgment accuracy.
 
 ## Current Scope and Limitations
 

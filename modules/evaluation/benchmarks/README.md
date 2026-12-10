@@ -57,6 +57,28 @@ The runner creates a uniquely named JSON report under `benchmarks/results` by de
 
 The report records the dataset version, label status, SHA-256 of its normalized JSON content, selected case IDs, repetitions, provider settings, Python and platform details, and Git commit and working-tree state when available. Each successful row records the actual model and prompt version returned by the evaluation service. Git metadata alone does not identify uncommitted file contents.
 
+### Prompt fingerprint
+
+Reports generated with the updated benchmark runner include
+`configuration.initial_system_prompt_sha256`.
+
+This field contains the SHA-256 of the initial system message
+constructed by the evaluation service's runtime prompt builder
+using the first selected reference case.
+
+The fingerprint helps identify changes to the actual prompt text
+even when a developer forgets to update its version identifier.
+
+The current evaluator uses the same initial system prompt for every
+question. If future implementations construct different system prompts
+per case, this single fingerprint will not represent every message.
+
+The fingerprint does not include corrective retry instructions
+appended after an invalid model response.
+
+Historical reports generated before this feature do not contain
+the field. Their original contents are preserved.
+
 Latency measures the complete `evaluate_question` call. It may include model loading and the service's corrective retry. No warm-up is performed, and generation-only time or token counts are not measured through this interface. Each recorded attempt represents one public evaluator call, which can make more than one provider request internally.
 
 | Metric | Meaning |
@@ -69,6 +91,30 @@ Latency measures the complete `evaluate_question` call. It may include model loa
 | Repeat consistency | Fraction of eligible cases with identical scores across all configured repetitions. |
 
 Undefined ratios and means are stored as `null`. A failed evaluation has `actual_score: null`; score 0 is a valid judgment. Repeat consistency is unavailable for a single repetition. With multiple repetitions, observed cases with incomplete or failed repeats are excluded from that rate and counted separately. Use the report's selection and planned evaluation count to identify cases with no completed attempt.
+
+### Result validation and checkpoint failures
+
+Metric validation rejects contradictory result metadata.
+
+A successful row (`status: ok`) must contain a valid integer score
+in `{0, 1, 2}` and must have `error_type: null`.
+
+A failed row (`status: error`) must have `actual_score: null`.
+Its `error_type` may be null when an error category is unavailable;
+such failures are counted under `unknown`.
+
+A valid score of 0 must never be interpreted as a technical failure.
+
+The runner writes incremental checkpoints through atomic file
+replacement. If a checkpoint write fails, the run aborts instead
+of reporting success.
+
+A transient write failure may still allow the final aborted state
+to be saved. Persistent filesystem failures can prevent that final
+write; only successfully written checkpoints are durable.
+
+Checkpoint recovery does not imply automatic resumption of
+unfinished evaluations.
 
 Known evaluation failures are recorded and later cases continue. Unexpected failures stop the run, mark it as aborted, and preserve prior results. Exit code 0 means the run completed with valid judgments for every call, even if some scores disagree with their references. Exit code 1 indicates a setup, evaluation, or execution failure. Exit code 130 indicates a handled user interruption. Always inspect agreement and errors alongside the process status.
 
@@ -152,10 +198,68 @@ The candidate-1 system prompt is preserved in
 [`prompt_versions/question-evaluation-v2-candidate-1.txt`](prompt_versions/question-evaluation-v2-candidate-1.txt).
 Its SHA-256 is `f488dd21315c4f9d9185a2ef96b50b269680af3534b35df6ba0f41f470378e7d`.
 
-The current working prompt, `question-evaluation-v2-candidate-2`, adds
-independent worked examples. The table above does not measure candidate 2;
-its offline unit-test result is recorded separately with the delivery evidence.
-Any subsequent live comparison must retain its own prompt version and report.
+## Extended development validation
+
+The current question-evaluation prompt is
+`question-evaluation-v2-candidate-2`.
+
+Additional development runs evaluated prompt revisions,
+model alternatives, targeted scoring disagreements, and
+repeat consistency.
+
+Qwen 2.5 3B with candidate-2 matched 10/12 proposed reference
+scores on the core subset, with 12/12 valid judgments and
+7.92 seconds mean elapsed time.
+
+Qwen 2.5 7B with the same prompt and core cases also matched
+10/12 references, with 12/12 valid judgments and 14.58 seconds
+mean elapsed time. The models disagreed on different cases.
+
+Qwen 3B additionally matched 2/3 supplemental cases, giving
+12/15 matches across separate, nonoverlapping core and
+supplemental runs. This is not a single 15-case execution.
+
+The five repetitions of REF-002 and REF-003 showed consistent
+but incorrect scores from Qwen 3B. Repeat consistency does
+not establish scoring correctness.
+
+Candidate-3 was an experimental prompt with an additional
+criterion-by-criterion verification procedure. Its targeted
+two-case run did not correct the observed disagreements.
+Candidate-3 was not adopted.
+
+The earlier DeepSeek R1 7B comparison used candidate-1,
+so it must not be interpreted as a direct candidate-2
+model comparison.
+
+### Experimental evidence
+
+The extended analysis uses eight selected JSON reports:
+
+| Experiment | Report run ID |
+|---|---|
+| Candidate-1 / Qwen 3B / core | `20261209T193121Z_8b92cbfdc94a` |
+| Candidate-1 / DeepSeek 7B / core | `20261209T195006Z_064e3191b7ff` |
+| Candidate-2 / Qwen 3B / core | `20261210T152425Z_048c924dbfa5` |
+| Candidate-2 / Qwen 3B / repeated cases | `20261210T153413Z_0a57112e43b2` |
+| Candidate-3 / Qwen 3B / targeted diagnostic | `20261210T154442Z_78135a4498de` |
+| Candidate-2 / Qwen 7B / targeted diagnostic | `20261210T165550Z_d6dc99a6b471` |
+| Candidate-2 / Qwen 7B / core | `20261210T165834Z_b0801e73702c` |
+| Candidate-2 / Qwen 3B / supplemental | `20261210T170745Z_69240437dbb6` |
+
+Each filename follows the pattern
+`results/question_benchmark_<run_id>.json`.
+
+The experimental candidate-3 system prompt is preserved at
+`prompt_versions/question-evaluation-v2-candidate-3.txt`.
+
+See [Model Selection Notebook](../notebooks/model_selection.ipynb)
+for quantitative comparisons, per-case disagreement analysis,
+and the rationale for retaining Qwen 2.5 3B.
+
+All references remain proposed. These experiments informed
+prompt development and do not represent independent validation
+against approved expert labels.
 
 ## Primary references for technical review
 

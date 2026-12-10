@@ -46,6 +46,11 @@ def _validate_row(row: Any, index: int, expected_repetitions: int) -> None:
     error_type = row["error_type"]
     if error_type is not None and not isinstance(error_type, str):
         raise ValueError(f"{path}.error_type must be a string or None")
+
+    if row["status"] == "ok" and error_type is not None:
+        raise ValueError(
+            f"{path}.error_type must be None when status is 'ok'"
+    )
     latency = row["latency_seconds"]
     if type(latency) not in (int, float):
         raise ValueError(f"{path}.latency_seconds must be a finite number")
