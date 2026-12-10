@@ -2,9 +2,16 @@ import { useState, type FormEvent } from "react";
 import { ChoiceCard } from "../components/ChoiceCard";
 import { FOCUS_RING } from "../components/focus-ring";
 import { TextField } from "../components/TextField";
-import { RoleCombobox } from "./components/RoleCombobox";
+import { PredefinedRoleField } from "./components/PredefinedRoleField";
 import { SkillField } from "./components/SkillField";
-import type { FieldErrors, RoleOption as Role, StartInterviewField, StartInterviewPayload, StartInterviewValues } from "./types";
+import type {
+  FieldErrors,
+  RoleOption as Role,
+  RolesRequestStatus,
+  StartInterviewField,
+  StartInterviewPayload,
+  StartInterviewValues,
+} from "./types";
 import {
   EMAIL_MAX_LENGTH,
   EMPTY_VALUES,
@@ -16,10 +23,12 @@ import {
 
 type StartInterviewFormProps = {
   roles: readonly Role[];
+  rolesStatus: RolesRequestStatus;
+  onRetryRoles: () => void;
   onStart: (payload: StartInterviewPayload) => void;
 };
 
-export function StartInterviewForm({ roles, onStart }: StartInterviewFormProps) {
+export function StartInterviewForm({ roles, rolesStatus, onRetryRoles, onStart }: StartInterviewFormProps) {
   const [values, setValues] = useState<StartInterviewValues>(EMPTY_VALUES);
   const [touched, setTouched] = useState<Partial<Record<StartInterviewField, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -130,27 +139,15 @@ export function StartInterviewForm({ roles, onStart }: StartInterviewFormProps) 
         </div>
 
         {values.roleMode === "predefined" ? (
-          roles.length === 0 ? (
-            <p id="roleId" tabIndex={-1} className="text-sm text-muted">
-              No roles are available yet. Use a custom role.
-            </p>
-          ) : (
-            <div>
-              <RoleCombobox
-                roles={roles}
-                roleId={values.roleId}
-                invalid={Boolean(roleError)}
-                describedBy={roleError ? "roleId-error" : undefined}
-                onChange={(roleId) => update({ roleId })}
-                onBlur={() => touch("roleId")}
-              />
-              {roleError ? (
-                <p id="roleId-error" className="mt-2 text-sm text-danger" role="alert">
-                  {roleError}
-                </p>
-              ) : null}
-            </div>
-          )
+          <PredefinedRoleField
+            roles={roles}
+            status={rolesStatus}
+            roleId={values.roleId}
+            error={roleError}
+            onChange={(roleId) => update({ roleId })}
+            onBlur={() => touch("roleId")}
+            onRetry={onRetryRoles}
+          />
         ) : (
           <div className="flex flex-col gap-4">
             <TextField

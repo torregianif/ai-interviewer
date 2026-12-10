@@ -6,5 +6,8 @@
  */
 
 export * from './accuracyResponse';
+export * from './errorResponse';
 export * from './healthResponse';
 export * from './metricsResponse';
+export * from './roleItem';
+export * from './roleListResponse';
