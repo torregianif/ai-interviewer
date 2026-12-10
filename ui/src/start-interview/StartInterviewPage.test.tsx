@@ -114,4 +114,28 @@ describe("StartInterviewPage", () => {
     expect(screen.getByRole("button", { name: "Remove leak detection" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Start your interview" })).toBeTruthy();
   });
+
+  it("opens the interview room when creation succeeds", async () => {
+    const created = holdCreate();
+    renderPage();
+    fillCustomRole();
+    await screen.findByRole("button", { name: "Starting…" });
+
+    created.resolve({
+      id: "interview-1",
+      candidateId: "candidate-1",
+      answerTimeSeconds: 60,
+      maxFollowUps: 1,
+      questions: [
+        { id: "q2", position: 2, text: "How do you test a repair?" },
+        { id: "q1", position: 1, text: "Tell me about a leak you fixed." },
+      ],
+    });
+
+    expect(await screen.findByRole("heading", { name: "How this interview works" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start interview" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Tell me about a leak you fixed." })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "How do you test a repair?" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Start your interview" })).toBeNull();
+  });
 });
