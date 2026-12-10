@@ -218,6 +218,16 @@
             },
             "description": "Internal Server Error"
           },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -324,6 +334,15 @@
           "total"
         ],
         "title": "AccuracyResponse"
+      },
+      "Action": {
+        "type": "string",
+        "enum": [
+          "followup",
+          "next-question",
+          "end"
+        ],
+        "title": "Action"
       },
       "AnswerResponse": {
         "properties": {
@@ -591,12 +610,7 @@
       "NextAction": {
         "properties": {
           "action": {
-            "type": "string",
-            "enum": [
-              "followup",
-              "next question"
-            ],
-            "title": "Action"
+            "$ref": "#/components/schemas/Action"
           },
           "question": {
             "anyOf": [

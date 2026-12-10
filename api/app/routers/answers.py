@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+from enum import Enum
 from pathlib import Path
 from shutil import copyfileobj
 from typing import Annotated, Literal
@@ -13,12 +15,23 @@ from app.audio import AudioUploadRoute, audio_directory, inspect_audio
 from app.db import get_db
 from app.errors import APIError, ErrorResponse
 from app.models import Interview, InterviewQuestion, InterviewTurn
+from app.services.follow_up_generation import (
+    FollowUpGenerator,
+    PreviousTurn,
+    get_follow_up_generator,
+)
 
 router = APIRouter(prefix="/interviews", tags=["interviews"], route_class=AudioUploadRoute)
 
 
+class Action(str, Enum):
+    FOLLOWUP = "followup"
+    NEXT_QUESTION = "next-question"
+    END = "end"
+
+
 class NextAction(BaseModel):
-    action: Literal["followup", "next question"]
+    action: Action
     question: str | None
 
 
@@ -36,14 +49,18 @@ def replay(turn: InterviewTurn, question_id: UUID, kind: str, ended_by: str, dig
         question_id, kind, ended_by, digest
     ):
         raise conflict("clientTurnId was already used for another submission.")
-    return AnswerResponse(turnId=turn.id, nextAction=NextAction(action=turn.next_action, question=turn.next_question))
+    action = turn.next_action
+    # Previously stored responses used a space and signalled the end with null.
+    if action == "next question":
+        action = Action.NEXT_QUESTION if turn.next_question is not None else Action.END
+    return AnswerResponse(turnId=turn.id, nextAction=NextAction(action=action, question=turn.next_question))
 
 
 @router.post(
     "/{interviewId}/questions/{questionId}/answer",
     status_code=201,
     operation_id="submitInterviewAnswer",
-    responses={code: {"model": ErrorResponse} for code in (404, 409, 413, 415, 500)},
+    responses={code: {"model": ErrorResponse} for code in (404, 409, 413, 415, 500, 503)},
 )
 def submit_answer(
     interviewId: UUID, questionId: UUID,
@@ -53,6 +70,7 @@ def submit_answer(
     answerType: Annotated[Literal["normal", "follow_up_answer"], Form()],
     db: Session = Depends(get_db),
     directory: Path = Depends(audio_directory),
+    follow_ups: FollowUpGenerator = Depends(get_follow_up_generator),
 ) -> AnswerResponse:
     extension, digest = inspect_audio(audio)
     kind = "answer" if answerType == "normal" else "follow_up_answer"
@@ -86,17 +104,50 @@ def submit_answer(
     if (kind == "follow_up_answer") != (last is not None and last.kind == "follow_up_question"):
         raise conflict("Answer type does not match the pending question.")
 
-    # TODO: Once speech provides real transcripts, evaluate the answer and integrate
-    # the follow-up generator here, respecting the interview's max_follow_ups.
-    action = NextAction(action="next question", question=pending[1].text if len(pending) > 1 else None)
+    history = db.scalars(select(InterviewTurn)
+                         .where(InterviewTurn.interview_question_id == questionId)
+                         .order_by(InterviewTurn.sequence)).all()
+    follow_up_count = sum(t.kind == "follow_up_question" for t in history)
+    follow_up = None
+    if follow_up_count < interview.max_follow_ups:
+        try:
+            follow_up = follow_ups.generate(
+                question.text, question.rubric,
+                [PreviousTurn(t.speaker, t.kind, t.transcript, t.audio_url) for t in history],
+                audio.file,
+            )
+            if follow_up is not None:
+                if not isinstance(follow_up, str) or not follow_up.strip():
+                    raise ValueError("The follow-up must be non-empty text or None.")
+                follow_up = follow_up.strip()
+        except Exception as exc:
+            raise APIError(status_code=503, detail="Follow-up generation failed.",
+                           error_code="FOLLOW_UP_GENERATION_FAILED", retryable=True) from exc
+        finally:
+            audio.file.seek(0)
+
+    if follow_up is not None:
+        action = NextAction(action=Action.FOLLOWUP, question=follow_up)
+    elif len(pending) > 1:
+        action = NextAction(action=Action.NEXT_QUESTION, question=pending[1].text)
+    else:
+        action = NextAction(action=Action.END, question=None)
+        interview.status = "completed"
+        interview.ended_at = datetime.now(timezone.utc)
     turn_id = uuid4()
     filename = f"{turn_id}{extension}"
     turn = InterviewTurn(id=turn_id, interview_question_id=questionId,
                          sequence=last.sequence + 1 if last else 1, speaker="candidate",
                          kind=kind, client_turn_id=clientTurnId, ended_by=endedBy,
-                         audio_sha256=digest, audio_url=filename, next_action=action.action,
+                         audio_sha256=digest, audio_url=filename, next_action=action.action.value,
                          next_question=action.question)
     db.add(turn)
+    if action.action == Action.FOLLOWUP:
+        db.add(InterviewTurn(
+            id=uuid4(), interview_question_id=questionId,
+            sequence=turn.sequence + 1, speaker="interviewer",
+            kind="follow_up_question", transcript=follow_up,
+        ))
     try:
         db.flush()
     except IntegrityError:

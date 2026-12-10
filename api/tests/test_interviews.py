@@ -675,12 +675,12 @@ def test_submit_answer_advances_once_and_replays(sqlite_session_factory, tmp_pat
     assert post(first, answerType="follow_up_answer").status_code == 409
     response = post(first)
     assert response.status_code == 201
-    assert response.json()["nextAction"] == {"action": "next question", "question": second["text"]}
+    assert response.json()["nextAction"] == {"action": "next-question", "question": second["text"]}
     assert post(first, clientTurnId=str(uuid4())).status_code == 409
     assert post(first, endedBy="button").status_code == 409
     assert post(second).status_code == 409
     assert post(second, endedBy="button", clientTurnId=str(uuid4())).json()["nextAction"] == {
-        "action": "next question", "question": None,
+        "action": "end", "question": None,
     }
     assert post(first).json() == response.json()
     assert len(list(tmp_path.iterdir())) == 2
