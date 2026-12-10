@@ -6,8 +6,19 @@
  */
 
 export * from './accuracyResponse';
+export * from './createInterviewRequest';
+export * from './createInterviewRequestCustomRole';
+export * from './createInterviewRequestRoleId';
+export * from './createInterviewRequestSkills';
+export * from './createInterviewResponse';
 export * from './errorResponse';
+export * from './hTTPValidationError';
 export * from './healthResponse';
+export * from './interviewQuestionItem';
 export * from './metricsResponse';
 export * from './roleItem';
 export * from './roleListResponse';
+export * from './settingsResponse';
+export * from './validationError';
+export * from './validationErrorCtx';
+export * from './validationErrorLocItem';

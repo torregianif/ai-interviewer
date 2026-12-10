@@ -25,10 +25,19 @@ type StartInterviewFormProps = {
   roles: readonly Role[];
   rolesStatus: RolesRequestStatus;
   onRetryRoles: () => void;
+  pending: boolean;
+  submitError?: string;
   onStart: (payload: StartInterviewPayload) => void;
 };
 
-export function StartInterviewForm({ roles, rolesStatus, onRetryRoles, onStart }: StartInterviewFormProps) {
+export function StartInterviewForm({
+  roles,
+  rolesStatus,
+  onRetryRoles,
+  pending,
+  submitError,
+  onStart,
+}: StartInterviewFormProps) {
   const [values, setValues] = useState<StartInterviewValues>(EMPTY_VALUES);
   const [touched, setTouched] = useState<Partial<Record<StartInterviewField, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -61,6 +70,7 @@ export function StartInterviewForm({ roles, rolesStatus, onRetryRoles, onStart }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const next = values.roleMode === "custom" ? commitSkillDraft(values) : values;
     setValues(next);
     setSubmitted(true);
@@ -174,11 +184,18 @@ export function StartInterviewForm({ roles, rolesStatus, onRetryRoles, onStart }
         )}
       </fieldset>
 
+      {submitError ? (
+        <p role="alert" className="text-sm text-danger">
+          {submitError}
+        </p>
+      ) : null}
       <button
         type="submit"
-        className={`inline-flex min-h-11 w-full items-center justify-center self-stretch rounded-lg bg-accent px-6 text-sm font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:w-auto sm:self-start ${FOCUS_RING}`}
+        disabled={pending}
+        aria-busy={pending}
+        className={`inline-flex min-h-11 w-full items-center justify-center self-stretch rounded-lg bg-accent px-6 text-sm font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:self-start ${FOCUS_RING}`}
       >
-        Start interview
+        {pending ? "Starting…" : "Start interview"}
       </button>
     </form>
   );
