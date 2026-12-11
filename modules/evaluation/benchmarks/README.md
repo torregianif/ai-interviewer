@@ -261,6 +261,127 @@ All references remain proposed. These experiments informed
 prompt development and do not represent independent validation
 against approved expert labels.
 
+
+## Hosted model exploratory comparison
+
+An additional experiment evaluated whether a larger, remotely hosted
+model could address semantic scoring disagreements observed with the
+locally deployed Qwen models.
+
+This exploration does not change the selected POC model, provider,
+production evaluation interface, or deployed prompt.
+
+### Experimental setup
+
+- Dataset: `question-reference-v1`
+- Label status: `proposed`
+- Prompt: `question-evaluation-v2-candidate-2`
+- Initial system prompt SHA-256:
+  `d95a6ad3f93b235b62f9165100a4482beb43e0e30a7baddd0dca3804ab65a0f4`
+- Temperature: 0
+- Hosted model: `openai/gpt-oss-120b`
+- Provider: GroqCloud
+- Provider response format: JSON object
+- Groq reasoning effort: low
+- Repetitions: one per case
+
+The hosted experiment reused the existing question prompt builder,
+dataset inputs, and judgment parser. Reference labels and expected
+reasoning were not included in model requests.
+
+The hosted API used a different inference environment and some
+different generation settings from local Ollama runs. Results are
+exploratory rather than a controlled comparison of hardware or
+model capacity alone.
+
+### Results
+
+| Model | Core agreement | Supplemental agreement | Observed mean latency |
+| --- | --- | --- | --- |
+| Qwen 2.5 3B (local) | 10/12 | 2/3 | 7.92 s (core) |
+| Qwen 2.5 7B (local) | 10/12 | Not evaluated | 14.58 s (core) |
+| GPT-OSS 120B (Groq) | 12/12 | 3/3 | Approximately 0.94 s (combined) |
+
+GPT-OSS returned valid judgments for all 15 cases and matched every
+proposed reference score. The 15 results come from two separate,
+nonoverlapping runs: 12 core cases and 3 supplemental cases.
+
+The local Qwen 3B combined result was 12/15 across separate runs.
+
+Hosted latency represents observed API request time, including network
+and provider overhead. Local latency represents the local evaluator
+execution. These are not equivalent hardware performance measurements.
+
+### Qualitative observations
+
+GPT-OSS correctly scored the previously problematic cases:
+
+- REF-001: Applied the explicit score-0 contradiction override.
+- REF-002: Awarded partial credit for a correct precision definition.
+- REF-003: Recognized both definitions and the threshold trade-off.
+- REF-011: Did not award full credit without stakeholder communication.
+- REF-014: Recognized a correct partial idempotency definition.
+
+Some summaries still showed minor explanatory limitations.
+For example, REF-008 understated the candidate's constructive
+engagement, despite assigning the correct score. REF-014 omitted
+one missing score-2 requirement from its explanation.
+
+Correct score agreement does not guarantee a complete or fully
+accurate explanation.
+
+### Gemma exploration
+
+We also attempted to evaluate `google/gemma-4-31b-it:free` through
+OpenRouter using the same prompt and reference cases.
+
+The provider returned HTTP 429 before a valid judgment was obtained.
+The reported daily free-model quota still showed 50 requests remaining
+out of 50.
+
+The underlying provider-side cause was not conclusively established.
+
+No Gemma score agreement or semantic quality conclusions can be drawn
+from these attempts.
+
+### Evidence
+
+Successful GPT-OSS reports:
+
+- Core: `results/hosted_judge_groq_20261211T043851Z_ce8fd84b436c.json`
+- Supplemental: `results/hosted_judge_groq_20261211T044708Z_8647dc53b1ad.json`
+
+OpenRouter diagnostic report:
+
+- `results/hosted_judge_openrouter_20261211T045453Z_7da935ffb2f4.json`
+
+The isolated experimental runner is
+`hosted_judge_experiment.py`. It requires provider credentials through
+environment variables and does not modify the production evaluator.
+
+### Interpretation and limitations
+
+This small synthetic benchmark provides evidence that GPT-OSS 120B
+handled several rubric interpretation cases better than the tested
+local Qwen configurations.
+
+However:
+
+- Reference labels have not been independently approved.
+- The dataset was previously used during prompt development.
+- A single run does not establish repeat consistency.
+- Provider infrastructure, model architecture, and inference
+  configurations differ.
+- Score agreement does not establish general evaluation accuracy,
+  fairness, or suitability for hiring decisions.
+
+The results motivate future validation using independently reviewed
+and held-out examples.
+
+Qwen 2.5 3B remains the selected local model for the POC because
+the current project prioritizes local execution and limited hardware
+requirements. No model migration is proposed by this experiment.
+
 ## Primary references for technical review
 
 The technical rubric definitions draw on these primary references. The synthetic examples and proposed labels are authored for this draft.
