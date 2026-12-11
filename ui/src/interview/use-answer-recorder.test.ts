@@ -64,11 +64,12 @@ describe("useAnswerRecorder", () => {
     expect(result.current.recording).toBe(true);
     expect(result.current.error).toBeNull();
 
-    act(() => result.current.stop());
+    const saved = await act(async () => result.current.stop());
 
+    expect(saved).toBeInstanceOf(Blob);
+    expect(saved?.size).toBeGreaterThan(0);
     expect(result.current.recording).toBe(false);
-    expect(result.current.clip).toBeInstanceOf(Blob);
-    expect(result.current.clip?.size).toBeGreaterThan(0);
+    expect(result.current.clip).toBe(saved);
     expect(stopTrack).toHaveBeenCalledOnce();
   });
 

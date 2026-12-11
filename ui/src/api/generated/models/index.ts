@@ -6,6 +6,11 @@
  */
 
 export * from './accuracyResponse';
+export * from './action';
+export * from './answerResponse';
+export * from './bodySubmitInterviewAnswer';
+export * from './bodySubmitInterviewAnswerAnswerType';
+export * from './bodySubmitInterviewAnswerEndedBy';
 export * from './createInterviewRequest';
 export * from './createInterviewRequestCustomRole';
 export * from './createInterviewRequestRoleId';
@@ -16,6 +21,8 @@ export * from './hTTPValidationError';
 export * from './healthResponse';
 export * from './interviewQuestionItem';
 export * from './metricsResponse';
+export * from './nextAction';
+export * from './nextActionQuestion';
 export * from './roleItem';
 export * from './roleListResponse';
 export * from './settingsResponse';

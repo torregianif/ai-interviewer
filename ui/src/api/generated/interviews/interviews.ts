@@ -15,6 +15,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AnswerResponse,
+  BodySubmitInterviewAnswer,
   CreateInterviewRequest,
   CreateInterviewResponse,
   ErrorResponse,
@@ -91,6 +93,77 @@ export const useCreateInterview = <TError = ErrorType<ErrorResponse | HTTPValida
       > => {
 
       const mutationOptions = getCreateInterviewMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Submit Answer
+ */
+export const submitInterviewAnswer = (
+    interviewId: string,
+    questionId: string,
+    bodySubmitInterviewAnswer: BodySubmitInterviewAnswer,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      const formData = new FormData();
+formData.append(`audio`, bodySubmitInterviewAnswer.audio)
+formData.append(`endedBy`, bodySubmitInterviewAnswer.endedBy)
+formData.append(`clientTurnId`, bodySubmitInterviewAnswer.clientTurnId)
+formData.append(`answerType`, bodySubmitInterviewAnswer.answerType)
+
+      return customInstance<AnswerResponse>(
+      {url: `/interviews/${interviewId}/questions/${questionId}/answer`, method: 'POST',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData, signal
+    },
+      options);
+    }
+  
+
+
+export const getSubmitInterviewAnswerMutationOptions = <TError = ErrorType<ErrorResponse | HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitInterviewAnswer>>, TError,{interviewId: string;questionId: string;data: BodySubmitInterviewAnswer}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitInterviewAnswer>>, TError,{interviewId: string;questionId: string;data: BodySubmitInterviewAnswer}, TContext> => {
+
+const mutationKey = ['submitInterviewAnswer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitInterviewAnswer>>, {interviewId: string;questionId: string;data: BodySubmitInterviewAnswer}> = (props) => {
+          const {interviewId,questionId,data} = props ?? {};
+
+          return  submitInterviewAnswer(interviewId,questionId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitInterviewAnswerMutationResult = NonNullable<Awaited<ReturnType<typeof submitInterviewAnswer>>>
+    export type SubmitInterviewAnswerMutationBody = BodySubmitInterviewAnswer
+    export type SubmitInterviewAnswerMutationError = ErrorType<ErrorResponse | HTTPValidationError>
+
+    /**
+ * @summary Submit Answer
+ */
+export const useSubmitInterviewAnswer = <TError = ErrorType<ErrorResponse | HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitInterviewAnswer>>, TError,{interviewId: string;questionId: string;data: BodySubmitInterviewAnswer}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitInterviewAnswer>>,
+        TError,
+        {interviewId: string;questionId: string;data: BodySubmitInterviewAnswer},
+        TContext
+      > => {
+
+      const mutationOptions = getSubmitInterviewAnswerMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
