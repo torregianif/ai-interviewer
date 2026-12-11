@@ -11,6 +11,7 @@ import type { InterviewQuestion } from "./types";
 
 const control = vi.hoisted(() => ({
   fail: false,
+  throwStop: false,
   report: null as ((message: string) => void) | null,
 }));
 
@@ -47,7 +48,10 @@ vi.mock("./use-answer-recorder", async () => {
         stream: null,
         enable: open,
         start: open,
-        stop: async () => new Blob(["clip"], { type: "audio/webm" }),
+        stop: async () => {
+          if (control.throwStop) throw new DOMException("stop failed", "InvalidStateError");
+          return new Blob(["clip"], { type: "audio/webm" });
+        },
         clear: () => setError(null),
       };
     },
@@ -124,6 +128,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   control.fail = false;
+  control.throwStop = false;
   control.report = null;
   vi.useRealTimers();
 });
@@ -257,6 +262,19 @@ describe("InterviewPage", () => {
     expect(screen.getByRole("alert")).toHaveProperty("textContent", "Could not continue this interview.");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Tell me more" })).toBeNull();
+  });
+
+  it("returns to the question when stopping the recording throws", async () => {
+    control.throwStop = true;
+    renderInterview();
+    await admit();
+    await elapse(3000);
+    await pressDone();
+
+    expect(screen.getByRole("heading", { name: "First question" })).toBeTruthy();
+    expect(screen.queryByText("Sending your answer…")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Second question" })).toBeNull();
+    expect(submit.calls).toHaveLength(0);
   });
 
   it("stays on the briefing when the microphone is denied", async () => {

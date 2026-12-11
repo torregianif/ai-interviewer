@@ -34,10 +34,20 @@ export function useAnswerRecorder() {
     return new Promise<Blob | null>((resolve) => {
       pendingStop.current = resolve;
       stopping.current = true;
-      recorder.stop();
-      setRecording(false);
+      try {
+        recorder.stop();
+        setRecording(false);
+      } catch {
+        stopping.current = false;
+        releaseStream();
+        recorderRef.current = null;
+        settleStop(null);
+        setClip(null);
+        setRecording(false);
+        setError(RECORDING_STOPPED);
+      }
     });
-  }, []);
+  }, [releaseStream, settleStop]);
 
   const clear = useCallback(() => {
     take.current += 1;

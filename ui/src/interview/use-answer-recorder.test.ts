@@ -12,6 +12,7 @@ class FakeMediaRecorder {
   }
 
   static latest: FakeMediaRecorder | null = null;
+  static throwOnStop = false;
 
   addEventListener(type: string, listener: (event: Event) => void) {
     this.listeners[type] ??= [];
@@ -23,6 +24,9 @@ class FakeMediaRecorder {
   }
 
   stop() {
+    if (FakeMediaRecorder.throwOnStop) {
+      throw new DOMException("The MediaRecorder's state is not recording.", "InvalidStateError");
+    }
     this.state = "inactive";
     this.emit("dataavailable", new Blob(["clip"], { type: "audio/webm" }));
     this.emit("stop");
@@ -52,6 +56,8 @@ describe("useAnswerRecorder", () => {
   });
 
   afterEach(() => {
+    FakeMediaRecorder.throwOnStop = false;
+    FakeMediaRecorder.latest = null;
     vi.unstubAllGlobals();
   });
 
@@ -71,6 +77,22 @@ describe("useAnswerRecorder", () => {
     expect(result.current.recording).toBe(false);
     expect(result.current.clip).toBe(saved);
     expect(stopTrack).toHaveBeenCalledOnce();
+  });
+
+  it("returns no clip when MediaRecorder.stop throws", async () => {
+    FakeMediaRecorder.throwOnStop = true;
+    const { result } = renderHook(() => useAnswerRecorder());
+
+    await act(async () => {
+      await result.current.start();
+    });
+    const saved = await act(async () => result.current.stop());
+
+    expect(saved).toBeNull();
+    expect(result.current.clip).toBeNull();
+    expect(result.current.recording).toBe(false);
+    expect(result.current.error).toBe(RECORDING_STOPPED);
+    expect(stopTrack).toHaveBeenCalled();
   });
 
   it("reports an unexpected stop and keeps no clip", async () => {

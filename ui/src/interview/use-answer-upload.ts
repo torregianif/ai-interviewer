@@ -120,7 +120,12 @@ export function useAnswerUpload(
       if (phaseRef.current !== "recording") return;
       phaseRef.current = "submitting";
       turnRef.current.submit();
-      const audio = await stop();
+      let audio: Blob | null;
+      try {
+        audio = await stop();
+      } catch {
+        audio = null;
+      }
       if (!mounted.current || phaseRef.current !== "submitting") return;
       if (!audio || audio.size === 0) {
         phaseRef.current = "reading";
