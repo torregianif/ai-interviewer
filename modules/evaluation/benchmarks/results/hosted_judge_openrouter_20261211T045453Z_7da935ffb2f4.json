@@ -1,0 +1,81 @@
+{
+  "run_id": "20261211T045453Z_7da935ffb2f4",
+  "experiment_type": "hosted_exploratory_no_production_change",
+  "started_at": "2026-12-11T04:54:53.285479+00:00",
+  "finished_at": "2026-12-11T04:54:54.802834+00:00",
+  "status": "aborted",
+  "provider": "openrouter",
+  "dataset": {
+    "file": "question_reference_v1.json",
+    "version": "question-reference-v1",
+    "label_status": "proposed",
+    "sha256": "b21c29721927f78b8ecdbe2e42f6c62e77db2212a53f1fb591d466ce8b9b8cd5"
+  },
+  "selection": {
+    "subset": "core",
+    "case_ids": [
+      "REF-002",
+      "REF-003"
+    ],
+    "repetitions": 1
+  },
+  "planned_evaluations": 2,
+  "configuration": {
+    "requested_model": "google/gemma-4-31b-it:free",
+    "configured_prompt_version": "question-evaluation-v2-candidate-2",
+    "initial_system_prompt_sha256": "d95a6ad3f93b235b62f9165100a4482beb43e0e30a7baddd0dca3804ab65a0f4",
+    "temperature": 0,
+    "max_tokens": 1024,
+    "response_format": "json_object (not strict JSON schema)",
+    "groq_reasoning_effort": null,
+    "python_version": "3.12.16",
+    "operating_system": "Darwin",
+    "architecture": "x86_64",
+    "git_commit": "d9e932735802bbd7b0f0e9f95da78cbcfd5407fc"
+  },
+  "results": [
+    {
+      "case_id": "REF-002",
+      "question_id": "q_precision_recall",
+      "category": "technical",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 1,
+      "actual_score": null,
+      "summary": null,
+      "model": null,
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": null,
+      "error_type": "HTTP_429",
+      "error_message": "HTTP 429 from openrouter",
+      "usage": null,
+      "finish_reason": null,
+      "status": "error",
+      "latency_seconds": 1.4653792629997042
+    }
+  ],
+  "metrics": {
+    "attempts": 1,
+    "unique_cases": 1,
+    "valid_judgments": 0,
+    "failed_evaluations": 1,
+    "matches": 0,
+    "agreement_all_attempts": 0.0,
+    "agreement_valid_only": null,
+    "mean_latency_seconds_all": 1.4653792629997042,
+    "mean_latency_seconds_valid": null,
+    "errors_by_type": {
+      "HTTP_429": 1
+    },
+    "repeat_consistency": {
+      "eligible_cases": 0,
+      "consistent_cases": 0,
+      "excluded_cases": 0,
+      "rate": null
+    }
+  },
+  "run_error": {
+    "type": "RateLimited",
+    "message": "HTTP 429; stopped to protect free quota"
+  }
+}
