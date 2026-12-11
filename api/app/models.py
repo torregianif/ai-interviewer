@@ -6,7 +6,7 @@ Prisma creates and migrates these tables; keep names and types in sync with it.
 from datetime import datetime
 import uuid
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Text, Uuid
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -81,6 +81,7 @@ class InterviewQuestion(Base):
     __tablename__ = "interview_question"
     __table_args__ = (
         CheckConstraint(SOURCE_CHECK, name="interview_question_source_check"),
+        Index("interview_question_interview_position_idx", "interview_id", "position", "id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
@@ -91,3 +92,29 @@ class InterviewQuestion(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     source: Mapped[str] = mapped_column(Text, nullable=False)
     rubric: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class InterviewTurn(Base):
+    __tablename__ = "interview_turn"
+    __table_args__ = (
+        Index("interview_turn_question_sequence_idx", "interview_question_id", "sequence"),
+        CheckConstraint("speaker IN ('interviewer', 'candidate')", name="interview_turn_speaker_check"),
+        CheckConstraint(
+            "kind IN ('question', 'answer', 'follow_up_question', 'follow_up_answer')",
+            name="interview_turn_kind_check",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    interview_question_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interview_question.id"))
+    sequence: Mapped[int]
+    speaker: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    transcript: Mapped[str | None] = mapped_column(Text)
+    audio_url: Mapped[str | None] = mapped_column(Text)
+    duration_seconds: Mapped[int | None]
+    client_turn_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, unique=True)
+    ended_by: Mapped[str | None] = mapped_column(Text)
+    audio_sha256: Mapped[str | None] = mapped_column(Text)
+    next_action: Mapped[str | None] = mapped_column(Text)
+    next_question: Mapped[str | None] = mapped_column(Text)

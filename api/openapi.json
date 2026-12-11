@@ -118,6 +118,129 @@
         }
       }
     },
+    "/interviews/{interviewId}/questions/{questionId}/answer": {
+      "post": {
+        "tags": [
+          "interviews"
+        ],
+        "summary": "Submit Answer",
+        "operationId": "submitInterviewAnswer",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interviewid"
+            }
+          },
+          {
+            "name": "questionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Questionid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_submitInterviewAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/settings": {
       "get": {
         "tags": [
@@ -211,6 +334,72 @@
           "total"
         ],
         "title": "AccuracyResponse"
+      },
+      "Action": {
+        "type": "string",
+        "enum": [
+          "followup",
+          "next-question",
+          "end"
+        ],
+        "title": "Action"
+      },
+      "AnswerResponse": {
+        "properties": {
+          "turnId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Turnid"
+          },
+          "nextAction": {
+            "$ref": "#/components/schemas/NextAction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turnId",
+          "nextAction"
+        ],
+        "title": "AnswerResponse"
+      },
+      "Body_submitInterviewAnswer": {
+        "properties": {
+          "audio": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "Audio"
+          },
+          "endedBy": {
+            "type": "string",
+            "enum": [
+              "button",
+              "timer"
+            ],
+            "title": "Endedby"
+          },
+          "clientTurnId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Clientturnid"
+          },
+          "answerType": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "follow_up_answer"
+            ],
+            "title": "Answertype"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audio",
+          "endedBy",
+          "clientTurnId",
+          "answerType"
+        ],
+        "title": "Body_submitInterviewAnswer"
       },
       "CreateInterviewRequest": {
         "properties": {
@@ -417,6 +606,30 @@
           "accuracy"
         ],
         "title": "MetricsResponse"
+      },
+      "NextAction": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "question"
+        ],
+        "title": "NextAction"
       },
       "RoleItem": {
         "properties": {
