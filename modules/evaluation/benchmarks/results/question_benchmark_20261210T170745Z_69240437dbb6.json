@@ -1,0 +1,112 @@
+{
+  "run_id": "20261210T170745Z_69240437dbb6",
+  "started_at": "2026-12-10T17:07:45.136758+00:00",
+  "finished_at": "2026-12-10T17:08:23.854967+00:00",
+  "status": "completed",
+  "dataset": {
+    "file": "question_reference_v1.json",
+    "version": "question-reference-v1",
+    "label_status": "proposed",
+    "sha256": "b21c29721927f78b8ecdbe2e42f6c62e77db2212a53f1fb591d466ce8b9b8cd5"
+  },
+  "selection": {
+    "subset": "supplemental",
+    "case_ids": [
+      "REF-013",
+      "REF-014",
+      "REF-015"
+    ],
+    "repetitions": 1
+  },
+  "planned_evaluations": 3,
+  "configuration": {
+    "environment_settings": {
+      "EVALUATION_MODEL": "qwen2.5:3b",
+      "EVALUATION_BASE_URL": "http://localhost:11434",
+      "EVALUATION_TEMPERATURE": "0",
+      "EVALUATION_NUM_CTX": "4096",
+      "EVALUATION_NUM_PREDICT": "512"
+    },
+    "provider_timeout_seconds": 120,
+    "configured_prompt_version": "question-evaluation-v2-candidate-2",
+    "python_version": "3.12.16",
+    "operating_system": "Darwin",
+    "architecture": "x86_64"
+  },
+  "git": {
+    "commit": "5e3eaa4dc2640dcaf05b4e548df878b57580a4c7",
+    "evaluation_worktree_dirty": true
+  },
+  "results": [
+    {
+      "case_id": "REF-013",
+      "question_id": "q_http_idempotency",
+      "category": "technical",
+      "subset": "supplemental",
+      "repeat": 1,
+      "expected_score": 0,
+      "actual_score": 0,
+      "summary": "The answer contains an explicit contradiction (idempotent means every retry returns the same status code and response body) and does not provide correct parts of the definition, method examples, or duplicate-prevention mechanism.",
+      "model": "qwen2.5:3b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "status": "ok",
+      "latency_seconds": 25.218335808007396
+    },
+    {
+      "case_id": "REF-014",
+      "question_id": "q_http_idempotency",
+      "category": "technical",
+      "subset": "supplemental",
+      "repeat": 1,
+      "expected_score": 1,
+      "actual_score": 0,
+      "summary": "The answer provides a correct definition of idempotency but does not provide examples or a mechanism to avoid duplicate effects, which are required for a score of 2.",
+      "model": "qwen2.5:3b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": false,
+      "error_type": null,
+      "error_message": null,
+      "status": "ok",
+      "latency_seconds": 4.735997853000299
+    },
+    {
+      "case_id": "REF-015",
+      "question_id": "q_http_idempotency",
+      "category": "technical",
+      "subset": "supplemental",
+      "repeat": 1,
+      "expected_score": 2,
+      "actual_score": 2,
+      "summary": "The answer correctly explains that repeating an identical PUT request should have the same intended effect as sending it once, even if responses differ. It identifies PUT as having idempotent method semantics and POST as lacking that guarantee by default. The answer also describes a mechanism for avoiding duplicate effects when retrying a create request by reusing an idempotency key.",
+      "model": "qwen2.5:3b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "status": "ok",
+      "latency_seconds": 8.666358864997164
+    }
+  ],
+  "metrics": {
+    "attempts": 3,
+    "unique_cases": 3,
+    "valid_judgments": 3,
+    "failed_evaluations": 0,
+    "matches": 2,
+    "agreement_all_attempts": 0.6666666666666666,
+    "agreement_valid_only": 0.6666666666666666,
+    "mean_latency_seconds_all": 12.873564175334954,
+    "mean_latency_seconds_valid": 12.873564175334954,
+    "errors_by_type": {},
+    "repeat_consistency": {
+      "eligible_cases": 0,
+      "consistent_cases": 0,
+      "excluded_cases": 0,
+      "rate": null
+    }
+  },
+  "run_error": null
+}
