@@ -14,6 +14,7 @@ export function useAnswerRecorder() {
   const stopping = useRef(false);
   const alive = useRef(true);
   const take = useRef(0);
+  const pendingStop = useRef<((clip: Blob | null) => void) | null>(null);
 
   const releaseStream = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -21,13 +22,32 @@ export function useAnswerRecorder() {
     if (alive.current) setStream(null);
   }, []);
 
+  const settleStop = useCallback((clip: Blob | null) => {
+    const resolve = pendingStop.current;
+    pendingStop.current = null;
+    resolve?.(clip);
+  }, []);
+
   const stop = useCallback(() => {
     const recorder = recorderRef.current;
-    if (!recorder || recorder.state === "inactive") return;
-    stopping.current = true;
-    recorder.stop();
-    setRecording(false);
-  }, []);
+    if (!recorder || recorder.state === "inactive") return Promise.resolve<Blob | null>(null);
+    return new Promise<Blob | null>((resolve) => {
+      pendingStop.current = resolve;
+      stopping.current = true;
+      try {
+        recorder.stop();
+        setRecording(false);
+      } catch {
+        stopping.current = false;
+        releaseStream();
+        recorderRef.current = null;
+        settleStop(null);
+        setClip(null);
+        setRecording(false);
+        setError(RECORDING_STOPPED);
+      }
+    });
+  }, [releaseStream, settleStop]);
 
   const clear = useCallback(() => {
     take.current += 1;
@@ -72,6 +92,7 @@ export function useAnswerRecorder() {
         stopping.current = false;
         releaseStream();
         recorderRef.current = null;
+        settleStop(null);
         if (!alive.current || take.current !== takeId) return;
         setClip(null);
         setRecording(false);
@@ -89,9 +110,20 @@ export function useAnswerRecorder() {
         stopping.current = false;
         releaseStream();
         recorderRef.current = null;
-        if (!alive.current || take.current !== takeId) return;
-        setClip(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
-        setRecording(false);
+        const clip = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        const kept = alive.current && take.current === takeId && clip.size > 0;
+        if (kept) {
+          setClip(clip);
+          setRecording(false);
+          settleStop(clip);
+          return;
+        }
+        if (alive.current && take.current === takeId) {
+          setClip(null);
+          setRecording(false);
+          setError(RECORDING_STOPPED);
+        }
+        settleStop(null);
       });
       recorder.start();
       recorderRef.current = recorder;
@@ -108,7 +140,7 @@ export function useAnswerRecorder() {
     } finally {
       starting.current = false;
     }
-  }, [releaseStream]);
+  }, [releaseStream, settleStop]);
 
   useEffect(() => {
     alive.current = true;

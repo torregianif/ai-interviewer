@@ -1,8 +1,12 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import { AnswerControls } from "./AnswerControls";
 
 const noop = () => undefined;
+
+afterEach(() => {
+  cleanup();
+});
 
 describe("AnswerControls", () => {
   it("shows the read beat without a done button", () => {
@@ -57,5 +61,55 @@ describe("AnswerControls", () => {
     );
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.queryByText("Recording starts in 0")).toBeNull();
+  });
+
+  it("shows a sending state without Done while the answer is uploaded", () => {
+    render(
+      <AnswerControls
+        phase="submitting"
+        remainingSeconds={12}
+        error={null}
+        stream={null}
+        onDone={noop}
+        onRetry={noop}
+      />,
+    );
+
+    expect(screen.getByText("Sending your answer…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByText("0:12")).toBeNull();
+  });
+
+  it("offers a retry only when sending the answer can be tried again", () => {
+    const { rerender } = render(
+      <AnswerControls
+        phase="submit-error"
+        remainingSeconds={0}
+        error="Could not send your answer. Try again."
+        stream={null}
+        retryable
+        onDone={noop}
+        onRetry={noop}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveProperty("textContent", "Could not send your answer. Try again.");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+
+    rerender(
+      <AnswerControls
+        phase="submit-error"
+        remainingSeconds={0}
+        error="This is not the current question."
+        stream={null}
+        onDone={noop}
+        onRetry={noop}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveProperty("textContent", "This is not the current question.");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 });

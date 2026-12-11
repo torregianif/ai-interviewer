@@ -10,6 +10,7 @@ interface AnswerControlsProps {
   remainingSeconds: number;
   error: string | null;
   stream: MediaStream | null;
+  retryable?: boolean;
   onDone: () => void;
   onRetry: () => void;
 }
@@ -29,17 +30,25 @@ export const AnswerControls = memo(function AnswerControls({
   remainingSeconds,
   error,
   stream,
+  retryable = false,
   onDone,
   onRetry,
 }: AnswerControlsProps) {
-  const waiting = phase === "reading";
-  const failed = waiting && error;
+  const sending = phase === "submitting";
+  const submitFailed = phase === "submit-error";
+  const recordFailed = phase === "reading" && error;
+  const showRetry = Boolean(recordFailed || (submitFailed && retryable));
 
   return (
     <div className="flex flex-col items-center gap-3 py-4">
-      {failed ? null : (
+      {sending ? (
+        <p className="text-sm text-muted" aria-live="polite">
+          Sending your answer…
+        </p>
+      ) : null}
+      {sending || recordFailed || submitFailed ? null : (
         <p className="text-sm text-muted tabular-nums">
-          {waiting ? `Recording starts in ${remainingSeconds}` : clock(remainingSeconds)}
+          {phase === "reading" ? `Recording starts in ${remainingSeconds}` : clock(remainingSeconds)}
         </p>
       )}
       {phase === "recording" && stream ? <RecordingBands stream={stream} /> : null}
@@ -48,7 +57,7 @@ export const AnswerControls = memo(function AnswerControls({
           {error}
         </p>
       ) : null}
-      {failed ? (
+      {showRetry ? (
         <button type="button" onClick={onRetry} className={RETRY}>
           Try again
         </button>

@@ -11,6 +11,7 @@ export function StartInterviewPage() {
   if (created) {
     return (
       <InterviewPage
+        interviewId={created.id}
         questions={created.questions}
         answerTimeSeconds={created.answerTimeSeconds}
       />
