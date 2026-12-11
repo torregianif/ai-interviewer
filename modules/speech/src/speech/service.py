@@ -1,10 +1,10 @@
-STUB_TRANSCRIPT = "stub transcript"
+from speech.whisper_provider import transcribe_audio
+
 STUB_AUDIO = b"stub-audio"
 
 
 def transcribe(audio: bytes) -> str:
-    del audio
-    return STUB_TRANSCRIPT
+    return transcribe_audio(audio)
 
 
 def synthesize(text: str) -> bytes:
