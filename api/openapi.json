@@ -36,6 +36,211 @@
         }
       }
     },
+    "/interviews": {
+      "post": {
+        "tags": [
+          "interviews"
+        ],
+        "summary": "Create Interview",
+        "description": "Create the candidate and the interview, with its questions ready to ask.",
+        "operationId": "createInterview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInterviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateInterviewResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/interviews/{interviewId}/questions/{questionId}/answer": {
+      "post": {
+        "tags": [
+          "interviews"
+        ],
+        "summary": "Submit Answer",
+        "operationId": "submitInterviewAnswer",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interviewid"
+            }
+          },
+          {
+            "name": "questionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Questionid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_submitInterviewAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/settings": {
       "get": {
         "tags": [
@@ -180,6 +385,183 @@
         ],
         "title": "AccuracyResponse"
       },
+      "Action": {
+        "type": "string",
+        "enum": [
+          "followup",
+          "next-question",
+          "end"
+        ],
+        "title": "Action"
+      },
+      "AnswerResponse": {
+        "properties": {
+          "turnId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Turnid"
+          },
+          "nextAction": {
+            "$ref": "#/components/schemas/NextAction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turnId",
+          "nextAction"
+        ],
+        "title": "AnswerResponse"
+      },
+      "Body_submitInterviewAnswer": {
+        "properties": {
+          "audio": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "Audio"
+          },
+          "endedBy": {
+            "type": "string",
+            "enum": [
+              "button",
+              "timer"
+            ],
+            "title": "Endedby"
+          },
+          "clientTurnId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Clientturnid"
+          },
+          "answerType": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "follow_up_answer"
+            ],
+            "title": "Answertype"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audio",
+          "endedBy",
+          "clientTurnId",
+          "answerType"
+        ],
+        "title": "Body_submitInterviewAnswer"
+      },
+      "CreateInterviewRequest": {
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Firstname"
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Lastname"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+            "title": "Email"
+          },
+          "roleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roleid"
+          },
+          "customRole": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customrole"
+          },
+          "skills": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "firstName",
+          "lastName",
+          "email"
+        ],
+        "title": "CreateInterviewRequest",
+        "description": "Send either `roleId` (predefined role) or `customRole` with `skills`."
+      },
+      "CreateInterviewResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "candidateId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Candidateid"
+          },
+          "answerTimeSeconds": {
+            "type": "integer",
+            "title": "Answertimeseconds"
+          },
+          "maxFollowUps": {
+            "type": "integer",
+            "title": "Maxfollowups"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewQuestionItem"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "candidateId",
+          "answerTimeSeconds",
+          "maxFollowUps",
+          "questions"
+        ],
+        "title": "CreateInterviewResponse"
+      },
       "ErrorResponse": {
         "properties": {
           "detail": {
@@ -216,6 +598,30 @@
         ],
         "title": "HealthResponse"
       },
+      "InterviewQuestionItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "text"
+        ],
+        "title": "InterviewQuestionItem"
+      },
       "MetricsResponse": {
         "properties": {
           "latency_ms": {
@@ -237,6 +643,30 @@
           "accuracy"
         ],
         "title": "MetricsResponse"
+      },
+      "NextAction": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "question"
+        ],
+        "title": "NextAction"
       },
       "RoleItem": {
         "properties": {

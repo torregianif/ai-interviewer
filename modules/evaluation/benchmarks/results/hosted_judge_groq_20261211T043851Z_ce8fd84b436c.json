@@ -1,0 +1,436 @@
+{
+  "run_id": "20261211T043851Z_ce8fd84b436c",
+  "experiment_type": "hosted_exploratory_no_production_change",
+  "started_at": "2026-12-11T04:38:51.966776+00:00",
+  "finished_at": "2026-12-11T04:43:38.551353+00:00",
+  "status": "completed",
+  "provider": "groq",
+  "dataset": {
+    "file": "question_reference_v1.json",
+    "version": "question-reference-v1",
+    "label_status": "proposed",
+    "sha256": "b21c29721927f78b8ecdbe2e42f6c62e77db2212a53f1fb591d466ce8b9b8cd5"
+  },
+  "selection": {
+    "subset": "core",
+    "case_ids": [
+      "REF-001",
+      "REF-002",
+      "REF-003",
+      "REF-004",
+      "REF-005",
+      "REF-006",
+      "REF-007",
+      "REF-008",
+      "REF-009",
+      "REF-010",
+      "REF-011",
+      "REF-012"
+    ],
+    "repetitions": 1
+  },
+  "planned_evaluations": 12,
+  "configuration": {
+    "requested_model": "openai/gpt-oss-120b",
+    "configured_prompt_version": "question-evaluation-v2-candidate-2",
+    "initial_system_prompt_sha256": "d95a6ad3f93b235b62f9165100a4482beb43e0e30a7baddd0dca3804ab65a0f4",
+    "temperature": 0,
+    "max_tokens": 1024,
+    "response_format": "json_object (not strict JSON schema)",
+    "groq_reasoning_effort": "low",
+    "python_version": "3.12.16",
+    "operating_system": "Darwin",
+    "architecture": "x86_64",
+    "git_commit": "d9e932735802bbd7b0f0e9f95da78cbcfd5407fc"
+  },
+  "results": [
+    {
+      "case_id": "REF-001",
+      "question_id": "q_precision_recall",
+      "category": "technical",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 0,
+      "actual_score": 0,
+      "summary": "The answer contains a correct definition of precision and recall but then reverses them, contradicting the definitions. The rubric states that any claim reversing either definition triggers a score‑0 override, so the response receives a score of 0.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.176945369,
+        "prompt_tokens": 1478,
+        "prompt_time": 0.058048768,
+        "completion_tokens": 110,
+        "completion_time": 0.229728315,
+        "total_tokens": 1588,
+        "total_time": 0.287777083,
+        "completion_tokens_details": {
+          "reasoning_tokens": 43
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 0.8283771610003896
+    },
+    {
+      "case_id": "REF-002",
+      "question_id": "q_precision_recall",
+      "category": "technical",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 1,
+      "actual_score": 1,
+      "summary": "The answer correctly defines precision (TP/(TP+FP)) but does not provide a definition of recall, so it meets only part of the rubric’s requirements. No contradictory claim about threshold is made, so the score‑0 override does not apply, resulting in a score of 1.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.171897122,
+        "prompt_tokens": 1448,
+        "prompt_time": 0.211364558,
+        "completion_tokens": 112,
+        "completion_time": 0.233032673,
+        "total_tokens": 1560,
+        "total_time": 0.444397231,
+        "completion_tokens_details": {
+          "reasoning_tokens": 37
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 0.9551915489992098
+    },
+    {
+      "case_id": "REF-003",
+      "question_id": "q_precision_recall",
+      "category": "technical",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 2,
+      "actual_score": 2,
+      "summary": "The answer correctly defines precision as the proportion of flagged messages that are truly spam and recall as the proportion of all spam messages that are detected. It accurately states that raising the decision threshold on a fixed set can only keep recall the same or lower it, and that precision may improve but is not guaranteed, with no contradictory claims. This satisfies all requirements for a score of 2.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.225086875,
+        "prompt_tokens": 1486,
+        "prompt_time": 0.09878012,
+        "completion_tokens": 172,
+        "completion_time": 0.354964469,
+        "total_tokens": 1658,
+        "total_time": 0.453744589,
+        "completion_tokens_details": {
+          "reasoning_tokens": 79
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 1.190838079999594
+    },
+    {
+      "case_id": "REF-004",
+      "question_id": "q_preprocessing_leakage",
+      "category": "technical",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 0,
+      "actual_score": 0,
+      "summary": "The response proposes fitting the imputer and scaler on the whole dataset before splitting, which is an explicit leakage error and contradicts the requirement to fit preprocessing only on training rows; therefore it receives a score of 0.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.17494036,
+        "prompt_tokens": 1493,
+        "prompt_time": 0.098390023,
+        "completion_tokens": 81,
+        "completion_time": 0.170842387,
+        "total_tokens": 1574,
+        "total_time": 0.26923241,
+        "completion_tokens_details": {
+          "reasoning_tokens": 20
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 0.8834517119994416
+    },
+    {
+      "case_id": "REF-005",
+      "question_id": "q_preprocessing_leakage",
+      "category": "technical",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 1,
+      "actual_score": 1,
+      "summary": "The answer correctly states that the data should be split and that imputation means and scaling parameters are computed using only the training rows, avoiding leakage. However, it does not describe applying those fitted objects to validation and test sets, using validation for model selection, or keeping the test set untouched, so it falls short of the full score 2 criteria.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.092873792,
+        "prompt_tokens": 1481,
+        "prompt_time": 0.075018709,
+        "completion_tokens": 196,
+        "completion_time": 0.41467457,
+        "total_tokens": 1677,
+        "total_time": 0.489693279,
+        "completion_tokens_details": {
+          "reasoning_tokens": 109
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 1.0386998600006336
+    },
+    {
+      "case_id": "REF-006",
+      "question_id": "q_preprocessing_leakage",
+      "category": "technical",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 2,
+      "actual_score": 2,
+      "summary": "The answer correctly states that the data should be split first, the imputer and scaler fitted only on training rows, and then applied unchanged to validation and test rows. It notes using validation scores to choose settings while keeping the test set untouched for final assessment, meeting all score‑2 criteria with no leakage.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.005191383,
+        "prompt_tokens": 1496,
+        "prompt_time": 0.024974738,
+        "completion_tokens": 177,
+        "completion_time": 0.366848758,
+        "total_tokens": 1673,
+        "total_time": 0.391823496,
+        "prompt_tokens_details": {
+          "cached_tokens": 1024
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 99
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 0.8048282079998899
+    },
+    {
+      "case_id": "REF-007",
+      "question_id": "q_release_disagreement",
+      "category": "behavioral",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 0,
+      "actual_score": 0,
+      "summary": "The response provides only general statements about listening and teamwork without describing a specific release disagreement, personal actions taken, or any concrete outcome, thus meeting the criteria for score 0.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.223643437,
+        "prompt_tokens": 1445,
+        "prompt_time": 0.059598583,
+        "completion_tokens": 73,
+        "completion_time": 0.152573582,
+        "total_tokens": 1518,
+        "total_time": 0.212172165,
+        "completion_tokens_details": {
+          "reasoning_tokens": 21
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 0.7836007879996032
+    },
+    {
+      "case_id": "REF-008",
+      "question_id": "q_release_disagreement",
+      "category": "behavioral",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 1,
+      "actual_score": 1,
+      "summary": "The response provides a concrete release disagreement and a personal action (asking to discuss), but it omits details about constructive engagement, specific actions taken, and the observed outcome, so it meets the criteria for score 1 only.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.004955635,
+        "prompt_tokens": 1452,
+        "prompt_time": 0.189687742,
+        "completion_tokens": 144,
+        "completion_time": 0.305338462,
+        "total_tokens": 1596,
+        "total_time": 0.495026204,
+        "prompt_tokens_details": {
+          "cached_tokens": 1024
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 79
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 1.2225873839997803
+    },
+    {
+      "case_id": "REF-009",
+      "question_id": "q_release_disagreement",
+      "category": "behavioral",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 2,
+      "actual_score": 2,
+      "summary": "The answer provides a concrete release disagreement (shipping Friday vs delaying due to untested retry handling), describes personal actions (reproducing the issue, walking through it, proposing a feature flag and test), shows constructive collaboration with the teammate to agree on a plan, and reports the observed outcome (rolled back after launch and added regression tests), thus meeting all criteria for a score of 2.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.091278828,
+        "prompt_tokens": 1509,
+        "prompt_time": 0.066474027,
+        "completion_tokens": 152,
+        "completion_time": 0.313767288,
+        "total_tokens": 1661,
+        "total_time": 0.380241315,
+        "completion_tokens_details": {
+          "reasoning_tokens": 57
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 1.0064112239997485
+    },
+    {
+      "case_id": "REF-010",
+      "question_id": "q_competing_deadlines",
+      "category": "behavioral",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 0,
+      "actual_score": 0,
+      "summary": "The response mentions competing deadlines but the candidate took no personal action, did not explain a priority decision, did not communicate trade‑offs, and provides no result, thus meeting none of the criteria for scores 1 or 2.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.004951643,
+        "prompt_tokens": 1466,
+        "prompt_time": 0.011109488,
+        "completion_tokens": 128,
+        "completion_time": 0.277208672,
+        "total_tokens": 1594,
+        "total_time": 0.28831816,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 62
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 0.6597091139992699
+    },
+    {
+      "case_id": "REF-011",
+      "question_id": "q_competing_deadlines",
+      "category": "behavioral",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 1,
+      "actual_score": 1,
+      "summary": "The answer identifies two competing deadlines and explains a personal priority decision and action, but it does not describe communicating the trade‑off to stakeholders or reporting an observed result, so it meets the criteria for score 1 only.",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.175967063,
+        "prompt_tokens": 1455,
+        "prompt_time": 0.058528511,
+        "completion_tokens": 170,
+        "completion_time": 0.359348701,
+        "total_tokens": 1625,
+        "total_time": 0.417877212,
+        "completion_tokens_details": {
+          "reasoning_tokens": 109
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 1.0289858280011686
+    },
+    {
+      "case_id": "REF-012",
+      "question_id": "q_competing_deadlines",
+      "category": "behavioral",
+      "subset": "core",
+      "repeat": 1,
+      "expected_score": 2,
+      "actual_score": 2,
+      "summary": "The candidate describes two concrete competing deadlines, explains prioritizing the demo by fixing the API first, communicates the trade‑off to the sales lead and audit coordinator who agree to the new schedule, takes personal actions (blocking time, coordinating logs, assembling evidence), and reports the observed outcome (demo succeeded Thursday and auditor received the packet Friday).",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "question-evaluation-v2-candidate-2",
+      "score_match": true,
+      "error_type": null,
+      "error_message": null,
+      "usage": {
+        "queue_time": 0.23062438,
+        "prompt_tokens": 1516,
+        "prompt_time": 0.065548986,
+        "completion_tokens": 164,
+        "completion_time": 0.341747961,
+        "total_tokens": 1680,
+        "total_time": 0.407296947,
+        "completion_tokens_details": {
+          "reasoning_tokens": 80
+        }
+      },
+      "finish_reason": "stop",
+      "status": "ok",
+      "latency_seconds": 0.9694231120010954
+    }
+  ],
+  "metrics": {
+    "attempts": 12,
+    "unique_cases": 12,
+    "valid_judgments": 12,
+    "failed_evaluations": 0,
+    "matches": 12,
+    "agreement_all_attempts": 1.0,
+    "agreement_valid_only": 1.0,
+    "mean_latency_seconds_all": 0.9476753349999854,
+    "mean_latency_seconds_valid": 0.9476753349999854,
+    "errors_by_type": {},
+    "repeat_consistency": {
+      "eligible_cases": 0,
+      "consistent_cases": 0,
+      "excluded_cases": 0,
+      "rate": null
+    }
+  },
+  "run_error": null
+}

@@ -1,6 +1,12 @@
+"""SQLAlchemy mappings of tables owned by Prisma (db/prisma/schema.prisma).
+
+Prisma creates and migrates these tables; keep names and types in sync with it.
+"""
+
+from datetime import datetime
 import uuid
 
-from sqlalchemy import Integer, Text, Uuid
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -20,3 +26,95 @@ class AppSettings(Base):
     question_limit: Mapped[int] = mapped_column(Integer, nullable=False)
     answer_time_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
     max_follow_ups: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class BankQuestion(Base):
+    __tablename__ = "bank_question"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    role_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("role.id"), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    rubric: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class Candidate(Base):
+    __tablename__ = "candidate"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    first_name: Mapped[str] = mapped_column(Text, nullable=False)
+    last_name: Mapped[str] = mapped_column(Text, nullable=False)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+# Same CHECK constraints as the Prisma migration, so SQLite tests enforce them too.
+SOURCE_CHECK = "source IN ('bank', 'generated')"
+
+
+class Interview(Base):
+    __tablename__ = "interview"
+    __table_args__ = (CheckConstraint(SOURCE_CHECK, name="interview_source_check"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    candidate_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("candidate.id"), nullable=False
+    )
+    role_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("role.id"), nullable=True
+    )
+    role_name: Mapped[str] = mapped_column(Text, nullable=False)
+    skills: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    ended_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    question_limit: Mapped[int] = mapped_column(Integer, nullable=False)
+    answer_time_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+    max_follow_ups: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class InterviewQuestion(Base):
+    __tablename__ = "interview_question"
+    __table_args__ = (
+        CheckConstraint(SOURCE_CHECK, name="interview_question_source_check"),
+        Index("interview_question_interview_position_idx", "interview_id", "position", "id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    interview_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("interview.id"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    rubric: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class InterviewTurn(Base):
+    __tablename__ = "interview_turn"
+    __table_args__ = (
+        Index("interview_turn_question_sequence_idx", "interview_question_id", "sequence"),
+        CheckConstraint("speaker IN ('interviewer', 'candidate')", name="interview_turn_speaker_check"),
+        CheckConstraint(
+            "kind IN ('question', 'answer', 'follow_up_question', 'follow_up_answer')",
+            name="interview_turn_kind_check",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    interview_question_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interview_question.id"))
+    sequence: Mapped[int]
+    speaker: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    transcript: Mapped[str | None] = mapped_column(Text)
+    audio_url: Mapped[str | None] = mapped_column(Text)
+    duration_seconds: Mapped[int | None]
+    client_turn_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, unique=True)
+    ended_by: Mapped[str | None] = mapped_column(Text)
+    audio_sha256: Mapped[str | None] = mapped_column(Text)
+    next_action: Mapped[str | None] = mapped_column(Text)
+    next_question: Mapped[str | None] = mapped_column(Text)
