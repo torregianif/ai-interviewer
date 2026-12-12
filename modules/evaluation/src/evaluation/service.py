@@ -9,14 +9,21 @@ from evaluation.exceptions import (
     InvalidEvaluationInput,
     InvalidEvaluationResponse,
 )
-from evaluation.ollama_provider import request_question_judgment
+from evaluation.interview_prompts import (
+    INTERVIEW_SUMMARY_PROMPT_VERSION,
+    build_interview_summary_messages,
+)
+from evaluation.interview_scoring import aggregate_interview_score
+from evaluation.interview_summary import parse_interview_summary
+from evaluation.ollama_provider import (
+    request_interview_summary,
+    request_question_judgment,
+)
 from evaluation.prompts import (
     QUESTION_PROMPT_VERSION,
     build_question_messages,
 )
 
-STUB_INTERVIEW_SCORE = 1
-STUB_INTERVIEW_SUMMARY = "Stub interview summary."
 STUB_ACCURACY_MATCHED = 12
 STUB_ACCURACY_TOTAL = 15
 VALID_QUESTION_SCORES: Final = frozenset({0, 1, 2})
@@ -80,6 +87,8 @@ def parse_question_judgment(raw_response: str) -> QuestionJudgment:
 class InterviewJudgment:
     score: int
     summary: str
+    model: str | None = None
+    prompt_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -169,20 +178,67 @@ def evaluate_question(
     )
 
 
-def evaluate_interview(question_judgments: list[QuestionJudgment]) -> InterviewJudgment:
-    """Return a temporary placeholder for interview-level evaluation.
+def _validate_interview_input(
+    question_judgments: list[QuestionJudgment],
+) -> None:
+    """Require a non-empty list of validated question judgments."""
 
-    The separate interview-level P1 will aggregate validated question
-    scores deterministically in Python and use the LLM to generate the
-    final interview summary.
+    if not isinstance(question_judgments, list) or not question_judgments:
+        raise InvalidEvaluationInput(
+            "Question judgments must be a non-empty list."
+        )
 
-    The current return value is intended for interface compatibility
-    and must not be treated as an actual interview evaluation.
-    """
-    del question_judgments
+    for index, judgment in enumerate(question_judgments):
+        if not isinstance(judgment, QuestionJudgment):
+            raise InvalidEvaluationInput(
+                f"Question judgment at index {index} "
+                "must be a QuestionJudgment."
+            )
+
+
+def evaluate_interview(
+    question_judgments: list[QuestionJudgment],
+) -> InterviewJudgment:
+    """Calculate the interview score and generate an overall summary."""
+
+    _validate_interview_input(question_judgments)
+
+    # Python is the sole authority for the final interview score.
+    score = aggregate_interview_score(
+        [judgment.score for judgment in question_judgments]
+    )
+
+    messages = build_interview_summary_messages(question_judgments)
+    response = request_interview_summary(messages)
+
+    try:
+        summary = parse_interview_summary(response.content)
+
+    except InvalidEvaluationResponse:
+        # One corrective retry for an invalid summary contract.
+        # Provider failures are not retried automatically.
+        retry_messages = [
+            {
+                **messages[0],
+                "content": (
+                    messages[0]["content"]
+                    + "\n\nThe previous output failed contract validation. "
+                    "Return only valid JSON containing exactly one field: "
+                    "'summary', with a non-empty string. "
+                    "Do not include a score or additional fields."
+                ),
+            },
+            *messages[1:],
+        ]
+
+        response = request_interview_summary(retry_messages)
+        summary = parse_interview_summary(response.content)
+
     return InterviewJudgment(
-        score=STUB_INTERVIEW_SCORE,
-        summary=STUB_INTERVIEW_SUMMARY,
+        score=score,
+        summary=summary,
+        model=response.model,
+        prompt_version=INTERVIEW_SUMMARY_PROMPT_VERSION,
     )
 
 

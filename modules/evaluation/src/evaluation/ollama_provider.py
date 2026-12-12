@@ -3,12 +3,13 @@ import math
 import os
 from dataclasses import dataclass
 from http.client import HTTPException
-from typing import Final
+from typing import Any, Final
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from evaluation.exceptions import EvaluationProviderError
+from evaluation.interview_summary import INTERVIEW_SUMMARY_SCHEMA
 
 DEFAULT_MODEL: Final = "qwen2.5:3b"
 DEFAULT_BASE_URL: Final = "http://localhost:11434"
@@ -114,10 +115,11 @@ def _inference_options() -> dict[str, int | float]:
     }
 
 
-def request_question_judgment(
+def _request_structured_judgment(
     messages: list[dict[str, str]],
+    schema: dict[str, Any],
 ) -> ProviderResponse:
-    """Request a structured question judgment from Ollama."""
+    """Request a structured response from Ollama."""
 
     # Environment-based configuration allows the model and host
     # to change without modifying the evaluation business logic.
@@ -127,7 +129,7 @@ def request_question_judgment(
     payload = {
         "model": model,
         "messages": messages,
-        "format": QUESTION_JUDGMENT_SCHEMA,
+        "format": schema,
         "stream": False,
         "options": _inference_options(),
     }
@@ -172,4 +174,24 @@ def request_question_judgment(
     return ProviderResponse(
         content=content,
         model=response_model,
+    )
+
+
+def request_question_judgment(
+    messages: list[dict[str, str]],
+) -> ProviderResponse:
+    """Request a question-level judgment from Ollama."""
+    return _request_structured_judgment(
+        messages,
+        QUESTION_JUDGMENT_SCHEMA,
+    )
+
+
+def request_interview_summary(
+    messages: list[dict[str, str]],
+) -> ProviderResponse:
+    """Request an interview-level summary from Ollama."""
+    return _request_structured_judgment(
+        messages,
+        INTERVIEW_SUMMARY_SCHEMA,
     )

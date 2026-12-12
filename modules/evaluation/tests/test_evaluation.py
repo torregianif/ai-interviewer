@@ -24,9 +24,8 @@ from evaluation.service import (
     InvalidEvaluationResponse,
     STUB_ACCURACY_MATCHED,
     STUB_ACCURACY_TOTAL,
-    STUB_INTERVIEW_SCORE,
-    STUB_INTERVIEW_SUMMARY,
 )
+from evaluation.interview_prompts import build_interview_summary_messages
 
 @pytest.mark.parametrize("score", [0, 1, 2])
 def test_evaluate_question_returns_validated_judgment(
@@ -144,16 +143,36 @@ def test_evaluate_question_validates_input_before_inference(
     mocked_provider.assert_not_called()
 
 
-def test_evaluate_interview_returns_fixed_judgment() -> None:
-    question_judgment = QuestionJudgment(
-        score=1,
-        summary="The answer is partially correct.",
+def test_evaluate_interview_returns_aggregated_judgment(
+    monkeypatch,
+):
+    judgments = [
+        QuestionJudgment(score=2, summary="Correct answer."),
+        QuestionJudgment(score=1, summary="Partial answer."),
+        QuestionJudgment(score=0, summary="Incorrect answer."),
+    ]
+
+    mocked_provider = Mock(
+        return_value=ProviderResponse(
+            content='{"summary": "Overall interview assessment."}',
+            model="qwen2.5:3b",
+        )
     )
 
-    interview_judgment = evaluate_interview([question_judgment])
+    monkeypatch.setattr(
+        service,
+        "request_interview_summary",
+        mocked_provider,
+    )
 
-    assert interview_judgment.score == STUB_INTERVIEW_SCORE
-    assert interview_judgment.summary == STUB_INTERVIEW_SUMMARY
+    result = evaluate_interview(judgments)
+
+    assert result.score == 50
+    assert result.summary == "Overall interview assessment."
+
+    mocked_provider.assert_called_once_with(
+        build_interview_summary_messages(judgments)
+    )
 
 
 def test_accuracy_run_returns_reference_agreement() -> None:
