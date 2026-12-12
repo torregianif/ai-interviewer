@@ -19,14 +19,22 @@ Python validates inputs and structured outputs in both flows.
 Backend integration, interview completeness verification, and
 database persistence remain separate responsibilities.
 
+
 ## Architecture
 
-- `prompts.py` defines the generic evaluation prompt and its version.
+- `prompts.py` defines the generic question-evaluation prompt and its version.
 - `question_prompt_examples.py` provides worked grading demonstrations for
   scores 0, 1, and 2, independently of the benchmark reference cases.
-- `ollama_provider.py` handles communication with the local LLM provider.
-- `service.py` orchestrates evaluation, validates judgments, and manages
-  the corrective retry.
+- `interview_scoring.py` calculates the deterministic 0-100 interview score
+  using equal weights and round-half-up rounding.
+- `interview_prompts.py` builds the interview-level summary instructions
+  and structured input.
+- `interview_summary.py` defines and validates the summary-only JSON
+  response contract.
+- `ollama_provider.py` provides shared Ollama transport with separate
+  question-judgment and interview-summary schemas.
+- `service.py` orchestrates question-level and interview-level evaluation,
+  input validation, and corrective retries.
 - `exceptions.py` defines the evaluation exception hierarchy and
   distinguishes input, provider, and judgment validation failures.
 - `__init__.py` exposes the public evaluation interface.
@@ -34,18 +42,8 @@ database persistence remain separate responsibilities.
 - `notebooks/model_selection.ipynb` documents the initial and extended
   model selection experiments, prompt comparisons, scoring disagreements,
   and the final POC model selection rationale.
-- `benchmarks/` contains the reference dataset, runner, metrics, and instructions
-  for reproducible development comparisons.
-- `interview_scoring.py` calculates the deterministic 0-100
-  interview score using equal weights and round-half-up rounding.
-- `interview_prompts.py` builds the interview-level summary
-  instructions and structured input.
-- `interview_summary.py` defines and validates the summary-only
-  JSON response contract.
-- `ollama_provider.py` provides shared Ollama transport with
-  separate question-judgment and interview-summary schemas.
-- `service.py` orchestrates question-level and interview-level
-  evaluation, validation, and corrective retries.
+- `benchmarks/` contains the reference dataset, runner, metrics, and
+  instructions for reproducible development comparisons.
 
 
 ### Evaluation flow
@@ -578,10 +576,6 @@ A real interview-level invocation with question scores
 `[2, 1, 0]` produced the expected final score of `50`.
 
 The updated `interview-summary-v2` prompt improved the
-representation of missing evidence, but minor semantic
-imprecisions remain possible.
-
-The updated interview-summary-v2 prompt improved the
 representation of missing evidence, but minor semantic
 imprecisions remain possible.
 

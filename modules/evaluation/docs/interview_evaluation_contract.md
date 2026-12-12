@@ -18,6 +18,7 @@ Responsibilities are deliberately separated:
 
 The LLM does not calculate or modify the final interview score.
 
+
 ## Public Interface
 
 ```python
@@ -32,16 +33,6 @@ Each `QuestionJudgment` contains:
 - `summary`: non-empty string.
 - `model`: optional string.
 - `prompt_version`: optional string.
-
-The successful result contains:
-
-```python
-InterviewJudgment(
-    score=50,
-    summary="Overall interview evaluation.",
-)
-```
-
 
 The successful `InterviewJudgment` result contains:
 
@@ -59,6 +50,7 @@ application and provider metadata, not from LLM-generated JSON.
 
 If a corrective retry succeeds, the returned model identifier
 comes from the successful provider response.
+
 
 ## Final Scoring Policy
 
@@ -255,7 +247,7 @@ The Prisma `JudgmentInterview` model requires:
 
 The Evaluation module now returns:
 
-```python id="fg5m9y"
+```python
 InterviewJudgment(
     score=50,
     summary="Overall interview assessment.",
@@ -344,7 +336,7 @@ Implemented in this feature branch:
 Outside this delivery:
 
 - Backend interview-completeness enforcement.
-- Backend persistence integration and provenance transfer.
+- Backend endpoint and database persistence integration.
 - Broad independent semantic validation.
 - Follow-up orchestration.
 - Replacement of the separate `accuracy_run()` scaffold.
