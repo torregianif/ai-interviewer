@@ -28,15 +28,11 @@ class ModuleQuestionGenerator:
     def generate(
         self, role: str, skills: list[str], limit: int
     ) -> list[GeneratedQuestion]:
-        # TODO(questions module): replace with the real LLM flow when it is merged:
-        #   1. understand the custom role and its skills,
-        #   2. elicit at most `limit` competencies (never more than 10),
-        #   3. generate one question per competency, shaped like a bank question
-        #      (text + rubric), so it can be evaluated like a predefined role.
-        # Today `generate_questions` is a stub that returns placeholder texts and
-        # no rubric, so `rubric` stays None until the module provides it.
-        texts = generate_questions(role, skills, limit)
-        return [GeneratedQuestion(text=text, rubric=None) for text in texts]
+        generated = generate_questions(role, skills, limit)
+        return [
+            GeneratedQuestion(text=item.text, rubric=item.rubric)
+            for item in generated
+        ]
 
 
 def get_question_generator() -> QuestionGenerator:
