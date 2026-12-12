@@ -32,11 +32,15 @@ from app.repositories.settings import (
     SettingsRecord,
     get_settings_repository,
 )
+from app.services import question_generation
 from app.services.question_generation import (
     GeneratedQuestion,
     ModuleQuestionGenerator,
     get_question_generator,
 )
+from questions import GeneratedQuestion as ModuleGeneratedQuestion
+from questions import service as questions_service
+from questions.llm_provider import ProviderResponse
 
 ORIGIN = "http://localhost:5173"
 ROLE_ID = UUID("6b5dae9c-902c-4d6f-8172-be6f50718293")
@@ -342,11 +346,41 @@ def test_create_interview_returns_503_when_generation_fails(
     assert repository.created == []
 
 
-def test_module_question_generator_calls_questions_module() -> None:
+def test_module_question_generator_calls_questions_module(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, list[str], int]] = []
+
+    def fake_generate(role: str, skills: list[str], limit: int) -> list[ModuleGeneratedQuestion]:
+        calls.append((role, skills, limit))
+        return [
+            ModuleGeneratedQuestion(
+                competency="Leak diagnostics",
+                text="How do you isolate a hidden water leak?",
+                rubric="Checks meter and isolates shutoff valves.",
+            ),
+            ModuleGeneratedQuestion(
+                competency="Pipe safety",
+                text="When do you replace copper piping instead of patching it?",
+                rubric="Assesses corrosion, pressure, and recurring pinhole leaks.",
+            ),
+        ]
+
+    monkeypatch.setattr(question_generation, "generate_questions", fake_generate)
+
     questions = ModuleQuestionGenerator().generate("Plumber", ["Leak detection"], 2)
 
-    assert len(questions) == 2
-    assert all(q.text and q.rubric is None for q in questions)
+    assert calls == [("Plumber", ["Leak detection"], 2)]
+    assert questions == [
+        GeneratedQuestion(
+            text="How do you isolate a hidden water leak?",
+            rubric="Checks meter and isolates shutoff valves.",
+        ),
+        GeneratedQuestion(
+            text="When do you replace copper piping instead of patching it?",
+            rubric="Assesses corrosion, pressure, and recurring pinhole leaks.",
+        ),
+    ]
 
 
 # --- Shared failures ---
@@ -607,11 +641,42 @@ def test_create_interview_integration_releases_connection_before_generation(
 
 def test_create_interview_integration_with_real_questions_module(
     sqlite_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    payload = json.dumps(
+        {
+            "questions": [
+                {
+                    "competency": "Leak diagnostics",
+                    "text": "How do you isolate a hidden water leak?",
+                    "rubric": "Checks the meter and isolates valves.",
+                },
+                {
+                    "competency": "Pipe safety",
+                    "text": "When do you replace copper piping instead of patching it?",
+                    "rubric": "Evaluates corrosion and recurring pinhole leaks.",
+                },
+            ]
+        }
+    )
+    monkeypatch.setattr(
+        questions_service,
+        "request_generated_questions",
+        lambda _messages: ProviderResponse(content=payload, model="deepseek-flash"),
+    )
+
     response = db_client(sqlite_session_factory).post("/interviews", json=CUSTOM_BODY)
 
     assert response.status_code == 201
     assert len(response.json()["questions"]) == 2
+    with sqlite_session_factory() as session:
+        stored = session.scalars(
+            select(InterviewQuestion).order_by(InterviewQuestion.position.asc())
+        ).all()
+        assert [q.rubric for q in stored] == [
+            "Checks the meter and isolates valves.",
+            "Evaluates corrosion and recurring pinhole leaks.",
+        ]
 
 
 def test_create_interview_integration_writes_nothing_when_generation_fails(
