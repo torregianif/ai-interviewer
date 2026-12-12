@@ -17,9 +17,11 @@ def test_empty_recording_returns_a_field_validation_error():
     )
 
     assert response.status_code == 422
-    [error] = response.json()["detail"]
-    assert error["loc"] == ["body", "audio"]
-    assert error["msg"] == "Audio file is empty."
+    assert response.json() == {
+        "detail": "audio: Audio file is empty.",
+        "errorCode": "VALIDATION_ERROR",
+        "retryable": False,
+    }
 
 
 def test_chunked_multipart_limit_applies_before_form_validation(monkeypatch):

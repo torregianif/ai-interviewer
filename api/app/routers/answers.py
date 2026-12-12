@@ -60,7 +60,7 @@ def replay(turn: InterviewTurn, question_id: UUID, kind: str, ended_by: str, dig
     "/{interviewId}/questions/{questionId}/answer",
     status_code=201,
     operation_id="submitInterviewAnswer",
-    responses={code: {"model": ErrorResponse} for code in (404, 409, 413, 415, 500, 503)},
+    responses={code: {"model": ErrorResponse} for code in (404, 409, 413, 415, 422, 500, 503)},
 )
 def submit_answer(
     interviewId: UUID, questionId: UUID,

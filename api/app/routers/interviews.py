@@ -92,12 +92,10 @@ class CreateInterviewResponse(BaseModel):
     response_model=CreateInterviewResponse,
     status_code=status.HTTP_201_CREATED,
     operation_id="createInterview",
-    # TODO(PATCH /settings PR): once feat/api-patch-settings is merged into main,
-    # validation errors use the shared ErrorResponse envelope (VALIDATION_ERROR).
-    # Then add `422: {"model": ErrorResponse}` here so the contract matches.
     responses={
         404: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
         500: {"model": ErrorResponse},
         503: {"model": ErrorResponse},
     },
