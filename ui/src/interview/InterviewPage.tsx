@@ -3,6 +3,7 @@ import { BodySubmitInterviewAnswerEndedBy } from "../api/generated/models";
 import { AnswerControls } from "./components/AnswerControls";
 import { CandidateTile } from "./components/CandidateTile";
 import { InterviewBriefing } from "./components/InterviewBriefing";
+import { InterviewResults } from "./components/InterviewResults";
 import { InterviewerStage } from "./components/InterviewerStage";
 import type { InterviewQuestion } from "./types";
 import { useAnswerRecorder } from "./use-answer-recorder";
@@ -91,16 +92,7 @@ export const InterviewPage = memo(function InterviewPage({
   }
 
   if (phase === "complete" || !current) {
-    return (
-      <main className="flex min-h-screen items-center justify-center px-6 text-ink">
-        <section className="max-w-lg text-center">
-          <h1 className="font-display text-4xl leading-tight font-medium tracking-tight">
-            Interview complete
-          </h1>
-          <p className="mt-3 text-base leading-relaxed text-muted">You have answered every question.</p>
-        </section>
-      </main>
-    );
+    return <InterviewResults interviewId={interviewId} />;
   }
 
   const waitingOnAnswer = phase === "submit-error";

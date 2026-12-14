@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from shutil import copyfileobj
+from tempfile import NamedTemporaryFile
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -14,7 +15,12 @@ from sqlalchemy.orm import Session
 from app.audio import AudioUploadRoute, audio_directory, inspect_audio
 from app.db import get_db
 from app.errors import APIError, ErrorResponse
-from app.models import Interview, InterviewQuestion, InterviewTurn
+from app.models import Interview, InterviewQuestion, InterviewTurn, JudgmentInterview, JudgmentQuestion
+from app.services.answer_processing import (
+    AnswerProcessor,
+    load_evaluation_history,
+    get_answer_processor,
+)
 from app.services.follow_up_generation import (
     FollowUpGenerator,
     PreviousTurn,
@@ -56,6 +62,31 @@ def replay(turn: InterviewTurn, question_id: UUID, kind: str, ended_by: str, dig
     return AnswerResponse(turnId=turn.id, nextAction=NextAction(action=action, question=turn.next_question))
 
 
+def interview_snapshot(db: Session, interview_id: UUID) -> tuple:
+    """Capture the inputs that must still match after model inference."""
+    queries = [
+        select(Interview.__table__).where(Interview.id == interview_id),
+        select(InterviewQuestion.__table__).where(InterviewQuestion.interview_id == interview_id),
+        select(InterviewTurn.__table__).join(InterviewQuestion).where(InterviewQuestion.interview_id == interview_id),
+        select(JudgmentQuestion.__table__).join(InterviewQuestion).where(InterviewQuestion.interview_id == interview_id),
+        select(JudgmentInterview.__table__).where(JudgmentInterview.interview_id == interview_id),
+    ]
+    return tuple(tuple(sorted((tuple(row) for row in db.execute(query)), key=repr)) for query in queries)
+
+
+def save_recording(path: Path, audio: UploadFile) -> None:
+    if not path.exists():
+        with NamedTemporaryFile(dir=path.parent, delete=False) as output:
+            temporary_path = Path(output.name)
+            try:
+                copyfileobj(audio.file, output)
+                output.close()
+                temporary_path.replace(path)
+            finally:
+                temporary_path.unlink(missing_ok=True)
+                audio.file.seek(0)
+
+
 @router.post(
     "/{interviewId}/questions/{questionId}/answer",
     status_code=201,
@@ -71,6 +102,7 @@ def submit_answer(
     db: Session = Depends(get_db),
     directory: Path = Depends(audio_directory),
     follow_ups: FollowUpGenerator = Depends(get_follow_up_generator),
+    processor: AnswerProcessor = Depends(get_answer_processor),
 ) -> AnswerResponse:
     extension, digest = inspect_audio(audio)
     kind = "answer" if answerType == "normal" else "follow_up_answer"
@@ -107,6 +139,40 @@ def submit_answer(
     history = db.scalars(select(InterviewTurn)
                          .where(InterviewTurn.interview_question_id == questionId)
                          .order_by(InterviewTurn.sequence)).all()
+    directory.mkdir(parents=True, exist_ok=True)
+    filename = f"{interviewId}-{clientTurnId}-{digest}{extension}"
+    path = directory / filename
+    save_recording(path, audio)
+    evaluate_answers = interview.source == "bank" and interview.evaluation_enabled
+    previous_judgments = []
+    readiness_error = None
+    if evaluate_answers and len(pending) == 1:
+        # A follow-up may keep this question open. Apply readiness errors only at END.
+        try:
+            previous_judgments = load_evaluation_history(db, interviewId, questionId)
+        except APIError as exc:
+            readiness_error = exc
+    expected_state = interview_snapshot(db, interviewId)
+    db.expunge_all()
+    db.rollback()
+    judgments_to_save = []
+    transcript = None
+    if evaluate_answers:
+        if not question.rubric or not question.rubric.strip():
+            raise APIError(status_code=409, detail="This question has no evaluation rubric.",
+                           error_code="QUESTION_RUBRIC_MISSING", retryable=False)
+        try:
+            transcript = processor.transcribe(audio.file.read())
+        except APIError as exc:
+            if exc.error_code == "NO_SPEECH_DETECTED":
+                db.scalar(select(Interview.id).where(Interview.id == interviewId).with_for_update())
+                existing = db.scalar(by_key)
+                if existing:
+                    return replay(existing, questionId, kind, endedBy, digest)
+                path.unlink(missing_ok=True)
+            raise
+        finally:
+            audio.file.seek(0)
     follow_up_count = sum(t.kind == "follow_up_question" for t in history)
     follow_up = None
     if follow_up_count < interview.max_follow_ups:
@@ -132,13 +198,51 @@ def submit_answer(
         action = NextAction(action=Action.NEXT_QUESTION, question=pending[1].text)
     else:
         action = NextAction(action=Action.END, question=None)
+
+    if evaluate_answers and follow_up is None:
+        previous_answers = [t.transcript for t in history if t.speaker == "candidate"
+                            and t.kind in ("answer", "follow_up_answer")]
+        if any(not text or not text.strip() for text in previous_answers):
+            raise APIError(status_code=409, detail="An earlier answer is missing its transcript.",
+                           error_code="INVALID_EVALUATION_INPUT", retryable=False)
+        judgment = processor.evaluate_question(
+            question.text, question.rubric, [*previous_answers, transcript],
+        )
+        # No flush before readiness: the current judgment is supplied explicitly.
+        if action.action == Action.END:
+            if readiness_error is not None:
+                raise readiness_error
+            final = processor.evaluate_interview([*previous_judgments, judgment])
+            judgments_to_save.append(JudgmentInterview(
+                id=uuid4(), interview_id=interviewId, score=final.score, summary=final.summary,
+                model=final.model, prompt_version=final.prompt_version,
+                created_at=datetime.now(timezone.utc),
+            ))
+        judgments_to_save.append(JudgmentQuestion(
+            id=uuid4(), interview_question_id=questionId,
+            score=judgment.score, summary=judgment.summary,
+            model=judgment.model, prompt_version=judgment.prompt_version,
+            created_at=datetime.now(timezone.utc),
+        ))
+
+    # Recheck both idempotency and all inference inputs under a short write lock.
+    interview = db.scalar(select(Interview).where(Interview.id == interviewId).with_for_update())
+    existing = db.scalar(by_key)
+    if existing:
+        return replay(existing, questionId, kind, endedBy, digest)
+    if interview is None or interview_snapshot(db, interviewId) != expected_state:
+        raise conflict("The interview changed while processing this answer. Submit its current question.")
+    # A concurrent silent transcription may have discarded the shared recording.
+    save_recording(path, audio)
+    db.add_all(judgments_to_save)
+    if action.action == Action.END:
         interview.status = "completed"
         interview.ended_at = datetime.now(timezone.utc)
     turn_id = uuid4()
-    filename = f"{turn_id}{extension}"
     turn = InterviewTurn(id=turn_id, interview_question_id=questionId,
                          sequence=last.sequence + 1 if last else 1, speaker="candidate",
                          kind=kind, client_turn_id=clientTurnId, ended_by=endedBy,
+                         transcript=transcript,
                          audio_sha256=digest, audio_url=filename, next_action=action.action.value,
                          next_question=action.question)
     db.add(turn)
@@ -156,24 +260,6 @@ def submit_answer(
         if existing:
             return replay(existing, questionId, kind, endedBy, digest)
         raise
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / filename
-    output = path.open("xb")
-    try:
-        with output:
-            copyfileobj(audio.file, output)
-    except Exception:
-        path.unlink(missing_ok=True)
-        raise
-    try:
-        db.commit()
-    except Exception:
-        # COMMIT can succeed even if the connection loses its acknowledgement.
-        # Reacquire the interview lock so the original transaction has finished
-        # before deciding whether the recording is safe to remove.
-        db.rollback()
-        db.execute(select(Interview.id).where(Interview.id == interviewId).with_for_update())
-        if db.get(InterviewTurn, turn_id) is None:
-            path.unlink(missing_ok=True)
-        raise
+    # Retain the durable recording even if processing or commit fails.
+    db.commit()
     return AnswerResponse(turnId=turn_id, nextAction=action)

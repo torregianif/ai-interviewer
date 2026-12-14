@@ -37,7 +37,7 @@ function reduceTurn(state: TurnState, action: TurnAction): TurnState {
     return { index: state.index, phase: "submitting" };
   }
   if (action.type === "abandon") {
-    if (state.phase !== "submitting") return state;
+    if (state.phase !== "submitting" && state.phase !== "submit-error") return state;
     return { index: state.index, phase: "reading" };
   }
   if (action.type === "reject") {

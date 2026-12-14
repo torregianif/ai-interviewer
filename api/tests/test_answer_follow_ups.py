@@ -80,7 +80,7 @@ def test_generator_failure_keeps_answer_retryable(sqlite_session_factory, tmp_pa
     response = client.post(url, data=data, files=files)
     assert response.status_code == 503
     assert response.json()["retryable"] is True
-    assert list(tmp_path.iterdir()) == []
+    assert [p.read_bytes() for p in tmp_path.iterdir()] == [b"recording"]
     with sqlite_session_factory() as session:
         assert session.scalar(select(InterviewTurn)) is None
         assert session.get(Interview, UUID(interview["id"])).ended_at is None

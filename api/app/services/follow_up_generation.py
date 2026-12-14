@@ -30,10 +30,9 @@ class PendingFollowUpGenerator:
         previous_turns: list[PreviousTurn],
         audio: BinaryIO,
     ) -> str | None:
-        # TODO(speech/questions modules): transcribe the current recording and
-        # previous recordings without transcripts, then evaluate whether another
-        # question is useful. Return its text or None for an explicit decline.
-        # Follow-ups remain disabled until those modules are integrated.
+        # TODO(questions module): decide whether a follow-up is useful.
+        # Bank answers are transcribed by the answer flow; automatic follow-ups
+        # stay disabled until a real generator is available.
         return None
 
 

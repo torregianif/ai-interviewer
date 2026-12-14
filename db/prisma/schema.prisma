@@ -39,6 +39,7 @@ model Candidate {
 
 model Interview {
   id                String              @id @db.Uuid
+  evaluationEnabled Boolean             @default(true) @map("evaluation_enabled")
   candidateId       String              @map("candidate_id") @db.Uuid
   roleId            String?             @map("role_id") @db.Uuid
   roleName          String              @map("role_name")

@@ -1,8 +1,7 @@
 
 # Interview-Level Evaluation Contract
 
-Status: Implemented in `feat/evaluation-interview-scoring`.
-Pending review and merge into `main`.
+Status: implemented. The backend integrates this contract for predefined-role interviews; see [the backend walkthrough](../../../api/README.md) for its completion policy and API requests.
 
 ## Overview
 
@@ -171,8 +170,7 @@ Python never changes the calculated score based on the LLM response.
 
 **Owner:** Backend
 
-Backend will implement a separate service responsible for
-determining whether an interview is ready for final evaluation.
+Backend implements a separate service responsible for determining whether a predefined-role interview is ready for final evaluation.
 
 Evaluation does not determine interview completeness.
 
@@ -335,8 +333,6 @@ Implemented in this feature branch:
 
 Outside this delivery:
 
-- Backend interview-completeness enforcement.
-- Backend endpoint and database persistence integration.
 - Broad independent semantic validation.
 - Follow-up orchestration.
 - Replacement of the separate `accuracy_run()` scaffold.

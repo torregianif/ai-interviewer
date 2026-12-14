@@ -1,0 +1,4 @@
+BEGIN;
+ALTER TABLE interview ADD COLUMN evaluation_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE interview ALTER COLUMN evaluation_enabled SET DEFAULT TRUE;
+COMMIT;

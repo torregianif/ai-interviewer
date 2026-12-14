@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from app.errors import UnhandledErrorMiddleware, register_exception_handlers
 from app.audio import audio_directory
-from app.routers import answers, interviews, metrics, roles, settings
+from app.routers import answers, interviews, metrics, results, roles, settings
 
 OPENAPI_PATH = Path(__file__).resolve().parents[1] / "openapi.json"
 
@@ -51,6 +51,7 @@ def create_app() -> FastAPI:
     application.include_router(roles.router)
     application.include_router(interviews.router)
     application.include_router(answers.router)
+    application.include_router(results.router)
     application.include_router(settings.router)
     application.include_router(metrics.router)
     register_exception_handlers(application)

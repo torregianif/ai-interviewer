@@ -31,6 +31,7 @@ interface PendingAnswer {
 export interface AnswerFailure {
   message: string;
   retryable: boolean;
+  recordAgain?: boolean;
 }
 
 export function answerFailure(error: unknown): AnswerFailure {
@@ -38,6 +39,9 @@ export function answerFailure(error: unknown): AnswerFailure {
     return { message: SEND_ERROR, retryable: true };
   }
   const data = error.response.data;
+  if (error.response.status === 422 && data?.errorCode === "NO_SPEECH_DETECTED") {
+    return { message: data.detail, retryable: false, recordAgain: true };
+  }
   const detail = data && typeof data === "object" && "detail" in data ? data.detail : undefined;
   const retryable = Boolean(data && typeof data === "object" && "retryable" in data && data.retryable);
   if (typeof detail === "string" && detail.trim()) return { message: detail, retryable };
@@ -143,15 +147,21 @@ export function useAnswerUpload(
   const retry = useCallback(async () => {
     const take = pending.current;
     if (!take || phaseRef.current !== "submit-error") return;
+    if (failure?.recordAgain) {
+      pending.current = null;
+      setFailure(null);
+      turnRef.current.abandon();
+      return;
+    }
     phaseRef.current = "submitting";
     turnRef.current.submit();
     setFailure(null);
     await deliver(take);
-  }, [deliver]);
+  }, [deliver, failure]);
 
   return {
     error: failure?.message ?? null,
-    retryable: failure?.retryable ?? false,
+    retryable: Boolean(failure?.retryable || failure?.recordAgain),
     finish,
     retry,
   };

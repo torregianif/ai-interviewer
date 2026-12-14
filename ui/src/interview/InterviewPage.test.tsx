@@ -58,6 +58,23 @@ vi.mock("./use-answer-recorder", async () => {
   };
 });
 
+const resultsQuery = vi.hoisted(() => ({
+  data: undefined as
+    | {
+        evaluation: { score: number; summary: string } | null;
+        questions: Array<{
+          questionId: string;
+          position: number;
+          text: string;
+          answers: Array<{ transcript: string | null }>;
+          evaluation: { score: number; summary: string } | null;
+        }>;
+      }
+    | undefined,
+  isPending: false,
+  isError: false,
+}));
+
 vi.mock("../api/generated/interviews/interviews", () => ({
   useSubmitInterviewAnswer: () => ({
     mutateAsync: (variables: (typeof submit.calls)[number]) => {
@@ -67,6 +84,7 @@ vi.mock("../api/generated/interviews/interviews", () => ({
       });
     },
   }),
+  useGetInterviewResults: () => resultsQuery,
 }));
 
 const questions: InterviewQuestion[] = [
@@ -123,6 +141,9 @@ beforeEach(() => {
   vi.useFakeTimers();
   submit.calls = [];
   submit.pending = null;
+  resultsQuery.data = undefined;
+  resultsQuery.isPending = false;
+  resultsQuery.isError = false;
 });
 
 afterEach(() => {
@@ -202,6 +223,33 @@ describe("InterviewPage", () => {
     expect(submit.calls[1]?.questionId).toBe("second");
   });
 
+  it("shows each transcript and score after the interview ends", async () => {
+    resultsQuery.data = {
+      evaluation: { score: 75, summary: "Solid overall." },
+      questions: [
+        {
+          questionId: "first",
+          position: 1,
+          text: "First question",
+          answers: [{ transcript: "I check the query plan." }],
+          evaluation: { score: 2, summary: "Meets the rubric." },
+        },
+      ],
+    };
+    renderInterview();
+    await admit();
+    await elapse(3000);
+    await pressDone();
+    await settle(Action.end);
+
+    expect(screen.getByRole("heading", { name: "Interview complete" })).toBeTruthy();
+    expect(screen.getByText("75 / 100")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "First question" })).toBeTruthy();
+    expect(screen.getByText("I check the query plan.")).toBeTruthy();
+    expect(screen.getByText("2 / 2")).toBeTruthy();
+    expect(screen.getByText("Meets the rubric.")).toBeTruthy();
+  });
+
   it("retries a failed answer with the same client turn id", async () => {
     renderInterview();
     await admit();
@@ -232,6 +280,26 @@ describe("InterviewPage", () => {
     await settle(Action["next-question"]);
 
     expect(screen.getByRole("heading", { name: "Second question" })).toBeTruthy();
+  });
+
+  it("records a fresh take for the same question after silence", async () => {
+    renderInterview();
+    await admit();
+    await elapse(3000);
+    await pressDone();
+    const first = submit.calls[0];
+    const error = apiError("Record again.", false);
+    Object.assign(error.response!, {
+      status: 422, data: { detail: "Record again.", errorCode: "NO_SPEECH_DETECTED", retryable: false },
+    });
+    await act(async () => { submit.pending?.reject(error); });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(submit.calls).toHaveLength(1);
+    await elapse(3000);
+    await pressDone();
+    expect(submit.calls[1]?.questionId).toBe(first?.questionId);
+    expect(submit.calls[1]?.data.clientTurnId).not.toBe(first?.data.clientTurnId);
+    expect(submit.calls[1]?.data.audio).not.toBe(first?.data.audio);
   });
 
   it("stays on the question without a retry when the answer cannot be sent again", async () => {
