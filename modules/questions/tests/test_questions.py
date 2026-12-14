@@ -1,8 +1,7 @@
-from io import BytesIO
 import json
-from urllib.error import HTTPError, URLError
 
 import pytest
+from local_llm import LocalLLMProviderError
 
 from questions import (
     GeneratedQuestion,
@@ -15,7 +14,11 @@ from questions import (
     generate_questions,
 )
 from questions import llm_provider, service
-from questions.llm_provider import ProviderResponse, request_generated_questions
+from questions.llm_provider import (
+    ProviderResponse,
+    question_generation_schema,
+    request_generated_questions,
+)
 from questions.prompts import QUESTION_GENERATION_PROMPT_VERSION
 from questions.service import STUB_ACKNOWLEDGEMENT, parse_generated_questions
 
@@ -33,20 +36,6 @@ def _valid_payload(count: int = 2) -> str:
             ]
         }
     )
-
-
-class _FakeHTTPResponse:
-    def __init__(self, body: dict) -> None:
-        self._stream = BytesIO(json.dumps(body).encode("utf-8"))
-
-    def read(self, *args, **kwargs) -> bytes:
-        return self._stream.read(*args, **kwargs)
-
-    def __enter__(self) -> "_FakeHTTPResponse":
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        self._stream.close()
 
 
 # --- Input Validation ---
@@ -74,7 +63,9 @@ def test_generate_questions_rejects_invalid_inputs(
 ) -> None:
     called = False
 
-    def fail_if_called(_messages: list[dict[str, str]]) -> ProviderResponse:
+    def fail_if_called(
+        _messages: list[dict[str, str]], _expected_count: int
+    ) -> ProviderResponse:
         nonlocal called
         called = True
         raise AssertionError("Provider should not be called on invalid input")
@@ -172,13 +163,13 @@ def test_generate_questions_returns_validated_items_with_metadata(
 ) -> None:
     captured_messages: list[list[dict[str, str]]] = []
 
-    def fake_request(messages: list[dict[str, str]]) -> ProviderResponse:
+    def fake_request(
+        messages: list[dict[str, str]], _expected_count: int
+    ) -> ProviderResponse:
         captured_messages.append(messages)
         return ProviderResponse(
             content=_valid_payload(count=2),
-            model="deepseek-flash",
-            input_tokens=120,
-            output_tokens=180,
+            model="qwen2.5:3b",
         )
 
     monkeypatch.setattr(service, "request_generated_questions", fake_request)
@@ -191,7 +182,7 @@ def test_generate_questions_returns_validated_items_with_metadata(
         competency="Competency 1",
         text="How do you handle scenario 1?",
         rubric="Covers core concept 1 clearly.",
-        model="deepseek-flash",
+        model="qwen2.5:3b",
         prompt_version=QUESTION_GENERATION_PROMPT_VERSION,
     )
 
@@ -201,15 +192,17 @@ def test_generate_questions_retries_once_on_contract_violation(
 ) -> None:
     responses = iter(
         [
-            ProviderResponse(content="{not valid json", model="deepseek-flash"),
+            ProviderResponse(content="{not valid json", model="qwen2.5:3b"),
             ProviderResponse(
-                content=_valid_payload(count=2), model="deepseek-flash"
+                content=_valid_payload(count=2), model="qwen2.5:3b"
             ),
         ]
     )
     seen_messages: list[list[dict[str, str]]] = []
 
-    def fake_request(messages: list[dict[str, str]]) -> ProviderResponse:
+    def fake_request(
+        messages: list[dict[str, str]], _expected_count: int
+    ) -> ProviderResponse:
         seen_messages.append(messages)
         return next(responses)
 
@@ -227,14 +220,16 @@ def test_generate_questions_propagates_second_contract_failure(
 ) -> None:
     responses = iter(
         [
-            ProviderResponse(content="{invalid", model="deepseek-flash"),
+            ProviderResponse(content="{invalid", model="qwen2.5:3b"),
             ProviderResponse(
-                content=_valid_payload(count=1), model="deepseek-flash"
+                content=_valid_payload(count=1), model="qwen2.5:3b"
             ),
         ]
     )
     monkeypatch.setattr(
-        service, "request_generated_questions", lambda _msgs: next(responses)
+        service,
+        "request_generated_questions",
+        lambda _msgs, _expected_count: next(responses),
     )
 
     with pytest.raises(QuestionBusinessRuleError):
@@ -246,7 +241,9 @@ def test_generate_questions_does_not_retry_provider_error(
 ) -> None:
     attempts = 0
 
-    def failing_request(_messages: list[dict[str, str]]) -> ProviderResponse:
+    def failing_request(
+        _messages: list[dict[str, str]], _expected_count: int
+    ) -> ProviderResponse:
         nonlocal attempts
         attempts += 1
         raise QuestionProviderError("HTTP 503")
@@ -259,115 +256,55 @@ def test_generate_questions_does_not_retry_provider_error(
     assert attempts == 1
 
 
-# --- DeepSeek OpenAI-Compatible Provider ---
+# --- Shared local LLM adapter ---
 
 
-def test_provider_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("QUESTIONS_API_KEY", raising=False)
-    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
-
-    with pytest.raises(QuestionProviderError, match="API_KEY"):
-        request_generated_questions([{"role": "user", "content": "hi"}])
-
-
-def test_provider_uses_deepseek_api_key_fallback_and_parses_response(
+def test_provider_delegates_to_shared_local_llm(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("QUESTIONS_API_KEY", raising=False)
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test-secret")
-    monkeypatch.delenv("QUESTIONS_BASE_URL", raising=False)
-    monkeypatch.delenv("QUESTIONS_MODEL", raising=False)
-
     captured: dict[str, object] = {}
 
-    def fake_urlopen(req, timeout: int):
-        captured["url"] = req.full_url
-        captured["auth"] = req.get_header("Authorization")
-        captured["body"] = json.loads(req.data.decode("utf-8"))
-        captured["timeout"] = timeout
-        return _FakeHTTPResponse(
-            {
-                "model": "deepseek-flash",
-                "choices": [{"message": {"content": _valid_payload(1)}}],
-                "usage": {"prompt_tokens": 90, "completion_tokens": 110},
-            }
-        )
+    def fake_request(messages, response_schema, *, num_predict):
+        captured["messages"] = messages
+        captured["schema"] = response_schema
+        captured["num_predict"] = num_predict
+        return ProviderResponse(content=_valid_payload(2), model="qwen2.5:3b")
 
-    monkeypatch.setattr(llm_provider, "urlopen", fake_urlopen)
+    monkeypatch.delenv("QUESTIONS_NUM_PREDICT", raising=False)
+    monkeypatch.setattr(llm_provider, "request_structured_output", fake_request)
 
-    result = request_generated_questions([{"role": "user", "content": "hello"}])
+    messages = [{"role": "user", "content": "hello"}]
+    result = request_generated_questions(messages, 2)
 
-    assert captured["url"] == "https://api.deepseek.com/v1/chat/completions"
-    assert captured["auth"] == "Bearer sk-test-secret"
-    assert captured["body"] == {
-        "model": "deepseek-flash",
-        "messages": [{"role": "user", "content": "hello"}],
-        "temperature": 0.2,
-        "max_tokens": 2048,
-        "stream": False,
-        "response_format": {"type": "json_object"},
+    assert captured == {
+        "messages": messages,
+        "schema": question_generation_schema(2),
+        "num_predict": 2048,
     }
-    assert captured["timeout"] == 60
-    assert result.model == "deepseek-flash"
-    assert result.input_tokens == 90
-    assert result.output_tokens == 110
+    assert result.model == "qwen2.5:3b"
 
 
-@pytest.mark.parametrize(
-    ("env_var", "bad_value"),
-    [
-        ("QUESTIONS_BASE_URL", "ftp://api.deepseek.com/v1"),
-        ("QUESTIONS_BASE_URL", "https://user:pass@api.deepseek.com/v1"),
-        ("QUESTIONS_BASE_URL", "https://api.deepseek.com/v1?foo=bar"),
-        ("QUESTIONS_TEMPERATURE", "-0.1"),
-        ("QUESTIONS_TEMPERATURE", "nan"),
-        ("QUESTIONS_MAX_TOKENS", "0"),
-        ("QUESTIONS_TIMEOUT_SECONDS", "abc"),
-        ("QUESTIONS_MODEL", "   "),
-    ],
-)
-def test_provider_rejects_invalid_env_configuration(
-    monkeypatch: pytest.MonkeyPatch, env_var: str, bad_value: str
-) -> None:
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test-secret")
-    monkeypatch.setenv(env_var, bad_value)
-
-    with pytest.raises(QuestionProviderError):
-        request_generated_questions([{"role": "user", "content": "hello"}])
-
-
-def test_provider_wraps_http_and_network_errors(
+def test_provider_rejects_invalid_question_token_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test-secret")
+    monkeypatch.setenv("QUESTIONS_NUM_PREDICT", "0")
 
-    def raise_http_error(req, timeout: int):
-        raise HTTPError(req.full_url, 429, "Too Many Requests", {}, None)
-
-    monkeypatch.setattr(llm_provider, "urlopen", raise_http_error)
-    with pytest.raises(QuestionProviderError, match="HTTP 429"):
-        request_generated_questions([{"role": "user", "content": "hello"}])
-
-    def raise_url_error(req, timeout: int):
-        raise URLError("connection refused")
-
-    monkeypatch.setattr(llm_provider, "urlopen", raise_url_error)
-    with pytest.raises(QuestionProviderError):
-        request_generated_questions([{"role": "user", "content": "hello"}])
+    with pytest.raises(QuestionProviderError, match="QUESTIONS_NUM_PREDICT"):
+        request_generated_questions([{"role": "user", "content": "hello"}], 1)
 
 
-def test_provider_rejects_empty_choices_or_content(
+def test_provider_translates_shared_provider_errors(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test-secret")
-    monkeypatch.setattr(
-        llm_provider,
-        "urlopen",
-        lambda _req, timeout: _FakeHTTPResponse({"choices": []}),
-    )
+    def fail(*_args, **_kwargs):
+        raise LocalLLMProviderError("Ollama unavailable")
 
-    with pytest.raises(QuestionProviderError):
-        request_generated_questions([{"role": "user", "content": "hello"}])
+    monkeypatch.setattr(llm_provider, "request_structured_output", fail)
+
+    with pytest.raises(QuestionProviderError, match="Ollama unavailable") as captured:
+        request_generated_questions([{"role": "user", "content": "hello"}], 1)
+
+    assert isinstance(captured.value.__cause__, LocalLLMProviderError)
 
 
 # --- Existing Acknowledge Stub ---

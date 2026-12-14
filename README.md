@@ -9,6 +9,7 @@ Voice interview proof of concept. The React app and the FastAPI app run in Docke
 - `db` — Prisma schema, migrations, and seed
 - `modules/speech` — speech to text and speech synthesis
 - `modules/evaluation` — question scores, interview score, and accuracy
+- `modules/local_llm` — shared local Ollama transport and structured output
 - `modules/questions` — custom-role questions and acknowledgements
 
 ## Run
@@ -62,8 +63,27 @@ On a host such as Railway, attach a persistent volume to the API service at `/da
 
 ```bash
 docker build -f modules/speech/Dockerfile modules/speech
-docker build -f modules/evaluation/Dockerfile modules/evaluation
-docker build -f modules/questions/Dockerfile modules/questions
+docker build -f modules/evaluation/Dockerfile .
+docker build -f modules/questions/Dockerfile .
 ```
 
 Each image runs pytest and then exits.
+
+### Repeatable test workflow
+
+To run an image's test command directly and always see the pytest output, build
+the image with a tag and then run it as a disposable container:
+
+```bash
+docker build -t speech-tests -f modules/speech/Dockerfile modules/speech
+docker run --rm speech-tests
+
+docker build -t evaluation-tests -f modules/evaluation/Dockerfile .
+docker run --rm evaluation-tests
+
+docker build -t questions-tests -f modules/questions/Dockerfile .
+docker run --rm questions-tests
+```
+
+Rebuild the image after changing its source, then rerun the corresponding
+`docker run --rm` command.

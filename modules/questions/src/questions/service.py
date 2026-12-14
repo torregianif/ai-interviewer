@@ -140,7 +140,7 @@ def generate_questions(
     _validate_generation_input(role, skills, limit)
 
     messages = build_generation_messages(role=role, skills=skills, limit=limit)
-    response = request_generated_questions(messages)
+    response = request_generated_questions(messages, limit)
 
     try:
         questions = parse_generated_questions(response.content, expected_count=limit)
@@ -150,7 +150,7 @@ def generate_questions(
         retry_messages = build_retry_messages(
             messages, limit=limit, reason=str(exc)
         )
-        response = request_generated_questions(retry_messages)
+        response = request_generated_questions(retry_messages, limit)
         questions = parse_generated_questions(response.content, expected_count=limit)
 
     return [

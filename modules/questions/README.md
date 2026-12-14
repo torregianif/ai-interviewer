@@ -2,14 +2,14 @@
 
 ## Overview
 
-The Questions module generates structured screening interview questions and grading rubrics for custom job roles using **DeepSeek-V4.1-Flash** via an OpenAI-compatible Chat Completions API.
+The Questions module generates structured screening interview questions and grading rubrics for custom job roles using the same locally hosted Ollama model as answer evaluation.
 
 For a custom role and optional skills list, `generate_questions` elicits distinct competencies and produces one spoken-friendly interview question plus a concise rubric per competency so `modules/evaluation` can score custom-role interviews identically to predefined bank questions.
 
 ## Architecture
 
 - `prompts.py` defines the custom-role generation prompt, corrective retry builder, and prompt version (`custom-questions-v1`).
-- `llm_provider.py` handles zero-dependency HTTP communication (`urllib.request`) with the OpenAI-compatible Chat Completions endpoint.
+- `llm_provider.py` supplies the question schema to the shared `local_llm` Ollama service and translates provider errors into the questions module contract.
 - `service.py` validates inputs, parses/validates structured JSON outputs, manages the single corrective retry, and attaches model/prompt traceability.
 - `exceptions.py` defines typed input, provider, and output-contract exceptions.
 - `__init__.py` exposes the public module interface.
@@ -18,14 +18,13 @@ For a custom role and optional skills list, `generate_questions` elicits distinc
 
 | Variable | Default | Description |
 |---|---|---|
-| `QUESTIONS_API_KEY` | *(falls back to `DEEPSEEK_API_KEY`)* | Bearer API key for the LLM provider (required). |
-| `QUESTIONS_BASE_URL` | `https://api.deepseek.com/v1` | Absolute HTTP(S) base URL for the OpenAI-compatible API. |
-| `QUESTIONS_MODEL` | `deepseek-flash` | Model identifier sent to `/chat/completions` (DeepSeek-V4.1-Flash). |
-| `QUESTIONS_TEMPERATURE` | `0.2` | Finite, non-negative sampling temperature. |
-| `QUESTIONS_MAX_TOKENS` | `2048` | Positive integer maximum completion tokens. |
-| `QUESTIONS_TIMEOUT_SECONDS` | `60` | Positive integer HTTP timeout in seconds. |
+| `EVALUATION_BASE_URL` | `http://localhost:11434` | Shared Ollama base URL. |
+| `EVALUATION_MODEL` | `qwen2.5:3b` | Shared local model used for evaluation and generation. |
+| `EVALUATION_TEMPERATURE` | `0.0` | Shared sampling temperature. |
+| `EVALUATION_NUM_CTX` | `4096` | Shared context window size. |
+| `QUESTIONS_NUM_PREDICT` | `2048` | Question-generation output token limit. |
 
-Invalid configuration or missing credentials raise `QuestionProviderError` before any HTTP request is sent.
+No API key is required. Invalid configuration raises `QuestionProviderError` before any HTTP request is sent.
 
 ## Public Interface
 
@@ -43,13 +42,13 @@ items = generate_questions(
 ### Error Handling & Retry Policy
 
 - `InvalidQuestionInput`: invalid `role`, `skills`, or `limit` (must be `1..10`). Does not retry.
-- `QuestionProviderError`: missing API key, invalid env settings, HTTP/network/timeout failure, or malformed provider response. Does not retry.
+- `QuestionProviderError`: invalid local-model settings, HTTP/network/timeout failure, or malformed Ollama response. Does not retry.
 - `InvalidQuestionResponse` (`QuestionStructureError`, `QuestionSemanticError`, `QuestionBusinessRuleError`): triggers **one corrective retry**; if the second attempt fails, the second exception propagates.
 
 ## Automated Testing
 
-Run the offline test suite in Docker (uses mocked HTTP/provider responses; no API key or network required):
+Run the offline test suite in Docker (uses mocked Ollama responses; no network required):
 
 ```bash
-docker build -f modules/questions/Dockerfile modules/questions
+docker build -f modules/questions/Dockerfile .
 ```

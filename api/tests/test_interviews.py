@@ -662,7 +662,9 @@ def test_create_interview_integration_with_real_questions_module(
     monkeypatch.setattr(
         questions_service,
         "request_generated_questions",
-        lambda _messages: ProviderResponse(content=payload, model="deepseek-flash"),
+        lambda _messages, _expected_count: ProviderResponse(
+            content=payload, model="qwen2.5:3b"
+        ),
     )
 
     response = db_client(sqlite_session_factory).post("/interviews", json=CUSTOM_BODY)

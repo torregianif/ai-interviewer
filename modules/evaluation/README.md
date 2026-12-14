@@ -17,7 +17,7 @@ and supports the initial POC integration.
 - `prompts.py` defines the generic evaluation prompt and its version.
 - `question_prompt_examples.py` provides worked grading demonstrations for
   scores 0, 1, and 2, independently of the benchmark reference cases.
-- `ollama_provider.py` handles communication with the local LLM provider.
+- `ollama_provider.py` supplies the evaluation schema to the shared `local_llm` Ollama service and translates provider errors into the evaluation contract.
 - `service.py` orchestrates evaluation, validates judgments, and manages
   the corrective retry.
 - `exceptions.py` defines the evaluation exception hierarchy and
