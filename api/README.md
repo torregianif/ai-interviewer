@@ -4,6 +4,13 @@ Use a predefined role to test audio upload, transcription, question evaluation, 
 
 ## Start the services
 
+Ollama can run either on the host machine or as an optional Docker
+Compose service. Both configurations use the same evaluation model.
+
+For setup instructions, see [Ollama Setup](../README.md#ollama-setup).
+
+The commands below use the default host-based Ollama configuration.
+
 Install Ollama on the host and start it so the API container can reach it. If Ollama is already running, configure that service to accept connections from the container instead of starting a second instance.
 
 ```bash

@@ -25,6 +25,80 @@ Compose applies `db/prisma/migrations` and runs the seed before the API starts. 
 
 See [OpenAPI and Orval](#openapi-and-orval) for how a backend change becomes a frontend hook.
 
+## Ollama Setup
+
+AI Interviewer uses Ollama with `qwen2.5:3b` for local LLM evaluation.
+
+Two setup options are supported. Choose one based on your development environment.
+
+### Option A: Ollama on the host (default)
+
+Install Ollama on your computer and download the model:
+
+```bash
+ollama pull qwen2.5:3b
+```
+
+Verify that Ollama is running:
+
+```bash
+curl http://localhost:11434/api/version
+```
+
+Start the application:
+
+```bash
+docker compose up --build
+```
+
+By default, the API connects to Ollama through:
+
+`http://host.docker.internal:11434`
+
+No additional configuration is required.
+
+### Option B: Ollama in Docker (optional)
+
+This option does not require installing Ollama on the host.
+
+Start the Ollama container:
+
+```bash
+docker compose --profile ollama up -d ollama
+```
+
+Download the evaluation model into the container:
+
+```bash
+docker compose exec ollama ollama pull qwen2.5:3b
+```
+
+Start the application using the Docker Ollama endpoint:
+
+```bash
+EVALUATION_BASE_URL=http://ollama:11434 \
+docker compose --profile ollama up --build -d
+```
+
+The API communicates with Ollama through the internal Docker network.
+
+Models are stored in the persistent `ollama_data` volume, so they do not need to be downloaded on every startup.
+
+On macOS, containerized Ollama may be slower than the native installation due to differences in hardware acceleration.
+
+### Configuration
+
+The `ollama` Docker Compose profile is optional and disabled by default.
+
+The evaluation model and endpoint can be configured through:
+
+- `EVALUATION_BASE_URL`
+- `EVALUATION_MODEL`
+
+The default evaluation model is `qwen2.5:3b`.
+
+Both options use the same Evaluation module, prompts, and scoring contracts.
+
 ## OpenAPI and Orval
 
 FastAPI is the source of the contract. Each route and each Pydantic response model is described by the app, and FastAPI turns that into an OpenAPI document.
