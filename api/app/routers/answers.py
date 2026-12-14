@@ -14,7 +14,12 @@ from sqlalchemy.orm import Session
 from app.audio import AudioUploadRoute, audio_directory, inspect_audio
 from app.db import get_db
 from app.errors import APIError, ErrorResponse
-from app.models import Interview, InterviewQuestion, InterviewTurn
+from app.models import Interview, InterviewQuestion, InterviewTurn, JudgmentInterview, JudgmentQuestion
+from app.services.answer_processing import (
+    AnswerProcessor,
+    evaluate_completed_interview,
+    get_answer_processor,
+)
 from app.services.follow_up_generation import (
     FollowUpGenerator,
     PreviousTurn,
@@ -71,6 +76,7 @@ def submit_answer(
     db: Session = Depends(get_db),
     directory: Path = Depends(audio_directory),
     follow_ups: FollowUpGenerator = Depends(get_follow_up_generator),
+    processor: AnswerProcessor = Depends(get_answer_processor),
 ) -> AnswerResponse:
     extension, digest = inspect_audio(audio)
     kind = "answer" if answerType == "normal" else "follow_up_answer"
@@ -107,6 +113,16 @@ def submit_answer(
     history = db.scalars(select(InterviewTurn)
                          .where(InterviewTurn.interview_question_id == questionId)
                          .order_by(InterviewTurn.sequence)).all()
+    transcript = None
+    evaluate_answers = interview.source == "bank" and interview.evaluation_enabled
+    if evaluate_answers:
+        if not question.rubric or not question.rubric.strip():
+            raise APIError(status_code=409, detail="This question has no evaluation rubric.",
+                           error_code="QUESTION_RUBRIC_MISSING", retryable=False)
+        try:
+            transcript = processor.transcribe(audio.file.read())
+        finally:
+            audio.file.seek(0)
     follow_up_count = sum(t.kind == "follow_up_question" for t in history)
     follow_up = None
     if follow_up_count < interview.max_follow_ups:
@@ -132,6 +148,32 @@ def submit_answer(
         action = NextAction(action=Action.NEXT_QUESTION, question=pending[1].text)
     else:
         action = NextAction(action=Action.END, question=None)
+
+    if evaluate_answers and follow_up is None:
+        previous_answers = [t.transcript for t in history if t.speaker == "candidate"
+                            and t.kind in ("answer", "follow_up_answer")]
+        if any(not text or not text.strip() for text in previous_answers):
+            raise APIError(status_code=409, detail="An earlier answer is missing its transcript.",
+                           error_code="INVALID_EVALUATION_INPUT", retryable=False)
+        judgment = processor.evaluate_question(
+            question.text, question.rubric, [*previous_answers, transcript],
+        )
+        # No flush before readiness: the current judgment is supplied explicitly.
+        if action.action == Action.END:
+            final = evaluate_completed_interview(db, interviewId, questionId, judgment, processor)
+            db.add(JudgmentInterview(
+                id=uuid4(), interview_id=interviewId, score=final.score, summary=final.summary,
+                model=final.model, prompt_version=final.prompt_version,
+                created_at=datetime.now(timezone.utc),
+            ))
+        db.add(JudgmentQuestion(
+            id=uuid4(), interview_question_id=questionId,
+            score=judgment.score, summary=judgment.summary,
+            model=judgment.model, prompt_version=judgment.prompt_version,
+            created_at=datetime.now(timezone.utc),
+        ))
+
+    if action.action == Action.END:
         interview.status = "completed"
         interview.ended_at = datetime.now(timezone.utc)
     turn_id = uuid4()
@@ -139,6 +181,7 @@ def submit_answer(
     turn = InterviewTurn(id=turn_id, interview_question_id=questionId,
                          sequence=last.sequence + 1 if last else 1, speaker="candidate",
                          kind=kind, client_turn_id=clientTurnId, ended_by=endedBy,
+                         transcript=transcript,
                          audio_sha256=digest, audio_url=filename, next_action=action.action.value,
                          next_question=action.question)
     db.add(turn)

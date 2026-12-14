@@ -86,7 +86,7 @@
             }
           },
           "422": {
-            "description": "Unprocessable Entity",
+            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
@@ -196,7 +196,7 @@
                 }
               }
             },
-            "description": "Request Entity Too Large"
+            "description": "Content Too Large"
           },
           "415": {
             "content": {
@@ -216,7 +216,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "500": {
             "content": {
@@ -237,6 +237,69 @@
               }
             },
             "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/interviews/{interviewId}/results": {
+      "get": {
+        "tags": [
+          "interviews"
+        ],
+        "summary": "Get Interview Results",
+        "operationId": "getInterviewResults",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interviewid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewResultsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           }
         }
       }
@@ -300,7 +363,7 @@
             }
           },
           "422": {
-            "description": "Unprocessable Entity",
+            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
@@ -411,6 +474,37 @@
           "nextAction"
         ],
         "title": "AnswerResponse"
+      },
+      "AnswerTranscript": {
+        "properties": {
+          "turnId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Turnid"
+          },
+          "answerType": {
+            "type": "string",
+            "title": "Answertype"
+          },
+          "transcript": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turnId",
+          "answerType",
+          "transcript"
+        ],
+        "title": "AnswerTranscript"
       },
       "Body_submitInterviewAnswer": {
         "properties": {
@@ -598,6 +692,36 @@
         ],
         "title": "HealthResponse"
       },
+      "InterviewEvaluationResult": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "promptVersion": {
+            "type": "string",
+            "title": "Promptversion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "summary",
+          "model",
+          "promptVersion"
+        ],
+        "title": "InterviewEvaluationResult"
+      },
       "InterviewQuestionItem": {
         "properties": {
           "id": {
@@ -621,6 +745,62 @@
           "text"
         ],
         "title": "InterviewQuestionItem"
+      },
+      "InterviewResultsResponse": {
+        "properties": {
+          "interviewId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Interviewid"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "endedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endedat"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionResult"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterviewEvaluationResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "interviewId",
+          "status",
+          "source",
+          "endedAt",
+          "questions",
+          "evaluation"
+        ],
+        "title": "InterviewResultsResponse"
       },
       "MetricsResponse": {
         "properties": {
@@ -667,6 +847,79 @@
           "question"
         ],
         "title": "NextAction"
+      },
+      "QuestionEvaluationResult": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "promptVersion": {
+            "type": "string",
+            "title": "Promptversion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "summary",
+          "model",
+          "promptVersion"
+        ],
+        "title": "QuestionEvaluationResult"
+      },
+      "QuestionResult": {
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Questionid"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerTranscript"
+            },
+            "type": "array",
+            "title": "Answers"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionEvaluationResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "questionId",
+          "position",
+          "text",
+          "answers",
+          "evaluation"
+        ],
+        "title": "QuestionResult"
       },
       "RoleItem": {
         "properties": {

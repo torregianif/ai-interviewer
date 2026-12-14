@@ -156,7 +156,7 @@ The module reads configuration from the process environment.
 Environment variables must be explicitly passed to the API
 container or supplied through its runtime configuration.
 
-The shared Docker Compose configuration remains unchanged.
+The shared Docker Compose configuration now passes the evaluation settings to the API and defaults to `http://host.docker.internal:11434` for Ollama on the host.
 
 ### Configuration and version control
 
@@ -448,8 +448,7 @@ The Backend is responsible for:
 The Evaluation module has been successfully exercised from
 the API Docker container using real local LLM inference.
 
-Endpoint orchestration and database persistence remain part
-of the cross-module integration.
+The API now integrates both evaluators for predefined-role interviews. It transcribes recordings, persists question judgments, checks interview readiness, and saves the final score and summary before completing the interview. See [the backend walkthrough](../../api/README.md) for requests and completion rules.
 
 
 ### Interview-Level Integration Responsibilities
@@ -458,9 +457,7 @@ of the cross-module integration.
 
 Backend owns a separate interview-readiness service.
 
-The readiness service will determine whether an interview
-is eligible for final evaluation before invoking
-`evaluate_interview()`.
+The backend readiness service verifies the stored interview question set before invoking `evaluate_interview()`. Each earlier question needs a completed candidate answer and exactly one valid judgment. The current judgment is supplied by the final answer transaction; missing or duplicate judgments block completion.
 
 Backend owns the definition and enforcement of the completion
 criteria, including the treatment of required questions,
@@ -581,8 +578,6 @@ imprecisions remain possible.
 
 ### Outside This Delivery
 
-- Backend interview-readiness service and completion criteria.
-- Interview-level database persistence and endpoint integration.
 - Follow-up orchestration.
 - Broad independent semantic validation.
 - Replacement of the existing `accuracy_run()` scaffold.

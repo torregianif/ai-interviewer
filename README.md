@@ -54,6 +54,18 @@ Recordings are files on the `audio_data` Docker volume, mounted at `/data/audio`
 
 On a host such as Railway, attach a persistent volume to the API service at `/data/audio`. The Compose volume is only for local Docker.
 
+## Backend interview flow
+
+Interviews using predefined roles now connect audio upload, Whisper transcription, question evaluation, and final interview evaluation. Each question receives a score from 0 to 2. The final score ranges from 0 to 100 and includes an overall summary. The API saves the actual model and prompt version for both evaluations.
+
+Processing is synchronous. An answer advances the interview only after its recording, transcript, and evaluation are saved. The final answer also saves the overall evaluation before marking the interview completed. Confirmed submissions can be replayed with the same `clientTurnId` without repeating inference.
+
+`GET /interviews/{interviewId}/results` returns the interview status, ordered questions, candidate transcripts, question evaluations, and final evaluation. Unanswered questions have empty `answers` and a null `evaluation`; the overall `evaluation` stays null until completion. Question and interview evaluations include `score`, `summary`, `model`, and `promptVersion`.
+
+The complete evaluated flow currently covers predefined roles only. Custom roles keep their placeholder questions and audio-only submission behavior; their evaluations remain null. Automatic follow-ups and speech synthesis are not integrated.
+
+See [Run the backend interview flow](api/README.md) for Ollama setup, API requests, and retry behavior.
+
 ## Metrics
 
 `GET /metrics` returns latency, cost, and the latest accuracy run. Accuracy is the evaluation module's agreement with its labeled answer set. The stub reports 12 of 15.

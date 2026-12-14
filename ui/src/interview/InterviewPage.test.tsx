@@ -234,6 +234,26 @@ describe("InterviewPage", () => {
     expect(screen.getByRole("heading", { name: "Second question" })).toBeTruthy();
   });
 
+  it("records a fresh take for the same question after silence", async () => {
+    renderInterview();
+    await admit();
+    await elapse(3000);
+    await pressDone();
+    const first = submit.calls[0];
+    const error = apiError("Record again.", false);
+    Object.assign(error.response!, {
+      status: 422, data: { detail: "Record again.", errorCode: "NO_SPEECH_DETECTED", retryable: false },
+    });
+    await act(async () => { submit.pending?.reject(error); });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(submit.calls).toHaveLength(1);
+    await elapse(3000);
+    await pressDone();
+    expect(submit.calls[1]?.questionId).toBe(first?.questionId);
+    expect(submit.calls[1]?.data.clientTurnId).not.toBe(first?.data.clientTurnId);
+    expect(submit.calls[1]?.data.audio).not.toBe(first?.data.audio);
+  });
+
   it("stays on the question without a retry when the answer cannot be sent again", async () => {
     renderInterview();
     await admit();
