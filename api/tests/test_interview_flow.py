@@ -70,7 +70,7 @@ def results(flow):
     return response.json()
 
 
-def assert_stored(flow, answers):
+def assert_stored(flow, answers, recordings=None):
     with flow.sessions() as session:
         assert session.scalar(select(func.count()).select_from(InterviewTurn)) == answers
         assert session.scalar(select(func.count()).select_from(JudgmentQuestion)) == answers
@@ -78,7 +78,7 @@ def assert_stored(flow, answers):
         interview = session.get(Interview, UUID(flow.interview["id"]))
         assert interview.status == "created"
         assert interview.ended_at is None
-    assert len(list(flow.directory.iterdir())) == answers
+    assert len(list(flow.directory.iterdir())) == (answers if recordings is None else recordings)
 
 
 @pytest.mark.parametrize(("scores", "expected"), [([2, 1], 75), ([0, 0], 0), ([2, 2], 100)])
@@ -181,7 +181,7 @@ def test_failed_processing_can_retry_without_partial_records(flow, stage, code):
     assert response.status_code == 503
     assert response.json()["errorCode"] == code
     assert response.json()["retryable"] is True
-    assert_stored(flow, index)
+    assert_stored(flow, index, recordings=index + 1)
     assert results(flow)["evaluation"] is None
     provider.side_effect = None
     assert flow.client.post(url(flow, index), data=data, files=FILES).status_code == 201
@@ -198,7 +198,7 @@ def test_invalid_model_output_fails_after_corrective_retry(flow, stage):
     assert response.status_code == 503
     assert response.json()["retryable"] is True
     assert provider.call_count == 2
-    assert_stored(flow, index)
+    assert_stored(flow, index, recordings=index + 1)
 
 
 @pytest.mark.parametrize("rubric", [None, "", "   "])
@@ -209,7 +209,7 @@ def test_bank_question_without_rubric_cannot_advance(flow, rubric):
     response = flow.client.post(url(flow, 0), data=form(), files=FILES)
     assert response.status_code == 409
     assert response.json()["errorCode"] == "QUESTION_RUBRIC_MISSING"
-    assert_stored(flow, 0)
+    assert_stored(flow, 0, recordings=1)
     flow.transcribe.assert_not_called()
 
 
@@ -239,7 +239,7 @@ def test_final_evaluation_requires_all_question_judgments(flow, previous_state):
         assert session.scalar(select(func.count()).select_from(InterviewTurn)) == 1
         assert session.scalar(select(JudgmentInterview)) is None
         assert session.get(Interview, UUID(flow.interview["id"])).ended_at is None
-    assert len(list(flow.directory.iterdir())) == 1
+    assert len(list(flow.directory.iterdir())) == 2
 
 
 @pytest.mark.parametrize("committed", [False, True])
@@ -257,7 +257,7 @@ def test_last_answer_commit_failure_replays_atomically(flow, monkeypatch, commit
         patch.setattr(Session, "commit", lose_connection)
         assert flow.client.post(url(flow, 1), data=data, files=FILES).status_code == 500
     if not committed:
-        assert_stored(flow, 1)
+        assert_stored(flow, 1, recordings=2)
     retry = flow.client.post(url(flow, 1), data=data, files=FILES)
     assert retry.status_code == 201
     assert retry.json()["nextAction"]["action"] == "end"
@@ -338,3 +338,68 @@ def test_existing_bank_interview_can_finish_without_historical_judgments(flow):
     assert results(flow)["status"] == "completed"
     assert results(flow)["evaluation"] is None
     flow.transcribe.assert_not_called()
+
+
+def test_models_run_without_an_open_database_transaction(flow):
+    from app.db import get_db
+    active = []
+    def database():
+        with flow.sessions() as session:
+            active.append(session)
+            yield session
+    flow.client.app.dependency_overrides[get_db] = database
+    def check(provider):
+        result = provider.return_value
+        def infer(*args):
+            assert not active[-1].in_transaction()
+            assert any(p.read_bytes() == b"recording" for p in flow.directory.iterdir())
+            return result
+        provider.side_effect = infer
+    for provider in (flow.transcribe, flow.question_provider, flow.summary_provider):
+        check(provider)
+    for index in range(2):
+        assert flow.client.post(url(flow, index), data=form(), files=FILES).status_code == 201
+
+
+@pytest.mark.parametrize("index", [0, 1])
+@pytest.mark.parametrize("same_key", [True, False])
+def test_revalidates_after_another_submission_finishes_during_inference(flow, same_key, index):
+    if index:
+        assert flow.client.post(url(flow, 0), data=form(), files=FILES).status_code == 201
+    completed = {}
+    data = form()
+    other = data if same_key else form()
+    def concurrent_answer(audio):
+        flow.transcribe.side_effect = None
+        response = flow.client.post(url(flow, index), data=other, files=FILES)
+        assert response.status_code == 201
+        completed.update(response.json())
+        return "Candidate answer."
+    flow.transcribe.side_effect = concurrent_answer
+    response = flow.client.post(url(flow, index), data=data, files=FILES)
+    assert response.status_code == (201 if same_key else 409)
+    if same_key:
+        assert response.json() == completed
+    with flow.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(InterviewTurn)) == index + 1
+        assert session.scalar(select(func.count()).select_from(JudgmentQuestion)) == index + 1
+
+
+@pytest.mark.parametrize("silent_finishes_first", [True, False])
+def test_silence_cleanup_preserves_concurrent_success(flow, silent_finishes_first):
+    data = form()
+
+    def overlapping_transcription(audio):
+        flow.transcribe.side_effect = None
+        flow.transcribe.return_value = "" if silent_finishes_first else "Candidate answer."
+        other = flow.client.post(url(flow, 0), data=data, files=FILES)
+        assert other.status_code == (422 if silent_finishes_first else 201)
+        return "Candidate answer." if silent_finishes_first else ""
+
+    flow.transcribe.side_effect = overlapping_transcription
+    response = flow.client.post(url(flow, 0), data=data, files=FILES)
+    assert response.status_code == 201
+    with flow.sessions() as session:
+        turn = session.get(InterviewTurn, UUID(response.json()["turnId"]))
+        assert (flow.directory / turn.audio_url).read_bytes() == b"recording"
+    assert_stored(flow, 1)

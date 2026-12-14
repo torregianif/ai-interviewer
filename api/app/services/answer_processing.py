@@ -68,11 +68,10 @@ def incomplete_evaluation() -> APIError:
     )
 
 
-def evaluate_completed_interview(
+def load_evaluation_history(
     db: Session, interview_id: UUID, current_question_id: UUID,
-    current_judgment: evaluation.QuestionJudgment, processor: AnswerProcessor,
-) -> evaluation.InterviewJudgment:
-    """Use the interview's question snapshot, including the answer being submitted."""
+) -> list[evaluation.QuestionJudgment]:
+    """Load prior judgments in question order, excluding the pending final answer."""
     questions = db.scalars(select(InterviewQuestion).where(
         InterviewQuestion.interview_id == interview_id
     ).order_by(InterviewQuestion.position, InterviewQuestion.id)).all()
@@ -100,7 +99,6 @@ def evaluate_completed_interview(
         if question.id == current_question_id:
             if existing:
                 raise incomplete_evaluation()
-            judgments.append(current_judgment)
             continue
         last = latest.get(question.id)
         if (len(existing) != 1 or last is None or last.speaker != "candidate"
@@ -115,4 +113,4 @@ def evaluate_completed_interview(
             ))
         except evaluation.InvalidEvaluationResponse as exc:
             raise incomplete_evaluation() from exc
-    return processor.evaluate_interview(judgments)
+    return judgments

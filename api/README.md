@@ -65,6 +65,10 @@ Errors use `{ "detail": "...", "errorCode": "...", "retryable": true }`, with `r
 
 The required question set is the snapshot stored when the interview was created, not the current question bank or configured question limit. Each prior question must end with a candidate answer containing a transcript and have exactly one valid judgment. The current answer supplies its judgment within the same transaction. Missing or duplicate judgments prevent final evaluation.
 
-Final scoring follows the evaluation module's existing equal-weight policy. The backend saves all judgments, including model and prompt metadata, and marks completion only after the summary succeeds. An audio write or database failure rolls back the current answer and its evaluations together. A retry after a lost commit acknowledgement preserves the confirmed recording and stored response.
+Final scoring follows the evaluation module's existing equal-weight policy. The backend saves all judgments, including model and prompt metadata, and marks completion only after the summary succeeds. The audio is saved atomically before inference and retained on model or database failure. Turn and judgment writes remain transactional. A retry after a lost commit acknowledgement preserves the confirmed recording and stored response.
 
 Custom-role generation, automatic follow-ups, speech synthesis, and real metrics remain outside this flow. Interviews created before the evaluation-mode migration finish with the original audio-only behavior. Their evaluations remain null. Create a new bank interview to test scoring.
+
+Whisper, follow-up generation, and Ollama run after the database read transaction is released. Before saving, the backend locks the interview again and verifies both the submission key and the full interview inputs. Concurrent identical requests can repeat inference, but persist a single response. A competing answer that changes the interview causes the stale submission to return a conflict.
+
+Recordings rejected for silence are discarded. Recordings from temporary processing failures remain in the audio volume under an interview ID, client turn ID, and content digest. Repeating the same upload reuses that file. The current retry API still accepts the original audio upload. These retained files do not automatically resume processing after a browser reload.
