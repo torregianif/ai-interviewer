@@ -73,7 +73,15 @@ services:
     depends_on:
       - api
 
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   audio_data:
   speech_models:
+  ollama_data:
