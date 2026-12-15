@@ -31,8 +31,9 @@ database persistence remain separate responsibilities.
   and structured input.
 - `interview_summary.py` defines and validates the summary-only JSON
   response contract.
-- `ollama_provider.py` provides shared Ollama transport with separate
-  question-judgment and interview-summary schemas.
+- `ollama_provider.py` supplies the question-judgment and interview-summary
+  schemas to the shared `local_llm` Ollama service and translates provider
+  errors into the evaluation contract.
 - `service.py` orchestrates question-level and interview-level evaluation,
   input validation, and corrective retries.
 - `exceptions.py` defines the evaluation exception hierarchy and
@@ -549,7 +550,7 @@ Interview-Level Evaluation:
 - Explicit error propagation without partial results.
 - Model and prompt version metadata attached to successful judgments.
 
-Both evaluation flows use the shared Ollama provider.
+Both evaluation flows use the shared `local_llm` Ollama provider.
 
 ### Validation
 

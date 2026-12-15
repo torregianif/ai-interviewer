@@ -7,7 +7,9 @@ from urllib.error import URLError
 
 import pytest
 
-from evaluation import EvaluationProviderError, ollama_provider
+from local_llm import service as local_llm_service
+
+from evaluation import EvaluationProviderError
 from evaluation.interview_summary import INTERVIEW_SUMMARY_SCHEMA
 from evaluation.ollama_provider import request_interview_summary
 
@@ -31,7 +33,7 @@ def test_interview_request_uses_summary_only_schema(monkeypatch):
         )
     )
     monkeypatch.setattr(
-        ollama_provider,
+        local_llm_service,
         "urlopen",
         mocked_urlopen,
     )
@@ -57,7 +59,7 @@ def test_interview_request_propagates_provider_error(monkeypatch):
         side_effect=URLError("Connection refused")
     )
     monkeypatch.setattr(
-        ollama_provider,
+        local_llm_service,
         "urlopen",
         mocked_urlopen,
     )
@@ -91,7 +93,7 @@ def test_interview_request_rejects_invalid_provider_response(
         )
     )
     monkeypatch.setattr(
-        ollama_provider,
+        local_llm_service,
         "urlopen",
         mocked_urlopen,
     )
