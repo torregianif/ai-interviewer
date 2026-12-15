@@ -28,68 +28,28 @@ See [OpenAPI and Orval](#openapi-and-orval) for how a backend change becomes a f
 
 ## Ollama Setup
 
-AI Interviewer uses Ollama with `qwen2.5:3b` for local LLM evaluation.
-
-Two setup options are supported. Choose one based on your development environment.
-
-### Option A: Ollama on the host (default)
-
-Install Ollama on your computer and download the model:
-
-```bash
-ollama pull qwen2.5:3b
-```
-
-Verify that Ollama is running:
-
-```bash
-curl http://localhost:11434/api/version
-```
-
-Start the application:
+AI Interviewer uses Ollama with `qwen2.5:3b` for local LLM evaluation. The
+standard Compose startup includes Ollama and installs the configured model; no
+host Ollama installation or manual model pull is required.
 
 ```bash
 docker compose up --build
 ```
 
-By default, the API connects to Ollama through:
-
-`http://host.docker.internal:11434`
-
-No additional configuration is required.
-
-### Option B: Ollama in Docker (optional)
-
-This option does not require installing Ollama on the host.
-
-Start the Ollama container:
+On the first run, `ollama-init` downloads the model before the API starts. The
+download can take several minutes. Later runs reuse the model from the
+persistent `ollama_data` volume. The API communicates with Ollama at
+`http://ollama:11434` on the Compose network, and port 11434 is published for
+local diagnostics:
 
 ```bash
-docker compose --profile ollama up -d ollama
+curl http://localhost:11434/api/version
+docker compose exec ollama ollama list
 ```
-
-Download the evaluation model into the container:
-
-```bash
-docker compose exec ollama ollama pull qwen2.5:3b
-```
-
-Start the application using the Docker Ollama endpoint:
-
-```bash
-EVALUATION_BASE_URL=http://ollama:11434 \
-docker compose --profile ollama up --build -d
-```
-
-The API communicates with Ollama through the internal Docker network.
-
-Models are stored in the persistent `ollama_data` volume, so they do not need to be downloaded on every startup.
 
 On macOS, containerized Ollama may be slower than the native installation due to differences in hardware acceleration.
 
 ### Configuration
-
-The `ollama` Docker Compose profile is optional and disabled by default.
 
 The evaluation model and endpoint can be configured through:
 
@@ -98,7 +58,7 @@ The evaluation model and endpoint can be configured through:
 
 The default evaluation model is `qwen2.5:3b`.
 
-Both options use the same Evaluation module, prompts, and scoring contracts.
+Model overrides use the same Evaluation module, prompts, and scoring contracts.
 
 ## OpenAPI and Orval
 

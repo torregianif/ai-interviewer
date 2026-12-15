@@ -157,7 +157,9 @@ The module reads configuration from the process environment.
 Environment variables must be explicitly passed to the API
 container or supplied through its runtime configuration.
 
-The shared Docker Compose configuration now passes the evaluation settings to the API and defaults to `http://host.docker.internal:11434` for Ollama on the host.
+The shared Docker Compose configuration starts Ollama, installs the configured
+model, passes the evaluation settings to the API, and defaults to
+`http://ollama:11434` on the Compose network.
 
 ### Configuration and version control
 
