@@ -5,13 +5,22 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
-  useMutation
+  useMutation,
+  useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
   QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
-  UseMutationResult
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
@@ -20,7 +29,7 @@ import type {
   CreateInterviewRequest,
   CreateInterviewResponse,
   ErrorResponse,
-  HTTPValidationError
+  InterviewResultsResponse
 } from '.././models';
 
 import { customInstance } from '../../mutator/custom-instance';
@@ -51,7 +60,7 @@ export const createInterview = (
   
 
 
-export const getCreateInterviewMutationOptions = <TError = ErrorType<ErrorResponse | HTTPValidationError>,
+export const getCreateInterviewMutationOptions = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInterview>>, TError,{data: CreateInterviewRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createInterview>>, TError,{data: CreateInterviewRequest}, TContext> => {
 
@@ -78,12 +87,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateInterviewMutationResult = NonNullable<Awaited<ReturnType<typeof createInterview>>>
     export type CreateInterviewMutationBody = CreateInterviewRequest
-    export type CreateInterviewMutationError = ErrorType<ErrorResponse | HTTPValidationError>
+    export type CreateInterviewMutationError = ErrorType<ErrorResponse>
 
     /**
  * @summary Create Interview
  */
-export const useCreateInterview = <TError = ErrorType<ErrorResponse | HTTPValidationError>,
+export const useCreateInterview = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInterview>>, TError,{data: CreateInterviewRequest}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createInterview>>,
@@ -122,7 +131,7 @@ formData.append(`answerType`, bodySubmitInterviewAnswer.answerType)
   
 
 
-export const getSubmitInterviewAnswerMutationOptions = <TError = ErrorType<ErrorResponse | HTTPValidationError>,
+export const getSubmitInterviewAnswerMutationOptions = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitInterviewAnswer>>, TError,{interviewId: string;questionId: string;data: BodySubmitInterviewAnswer}, TContext>, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof submitInterviewAnswer>>, TError,{interviewId: string;questionId: string;data: BodySubmitInterviewAnswer}, TContext> => {
 
@@ -149,12 +158,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type SubmitInterviewAnswerMutationResult = NonNullable<Awaited<ReturnType<typeof submitInterviewAnswer>>>
     export type SubmitInterviewAnswerMutationBody = BodySubmitInterviewAnswer
-    export type SubmitInterviewAnswerMutationError = ErrorType<ErrorResponse | HTTPValidationError>
+    export type SubmitInterviewAnswerMutationError = ErrorType<ErrorResponse>
 
     /**
  * @summary Submit Answer
  */
-export const useSubmitInterviewAnswer = <TError = ErrorType<ErrorResponse | HTTPValidationError>,
+export const useSubmitInterviewAnswer = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitInterviewAnswer>>, TError,{interviewId: string;questionId: string;data: BodySubmitInterviewAnswer}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof submitInterviewAnswer>>,
@@ -167,4 +176,95 @@ export const useSubmitInterviewAnswer = <TError = ErrorType<ErrorResponse | HTTP
 
       return useMutation(mutationOptions, queryClient);
     }
+    /**
+ * @summary Get Interview Results
+ */
+export const getInterviewResults = (
+    interviewId: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<InterviewResultsResponse>(
+      {url: `/interviews/${interviewId}/results`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetInterviewResultsQueryKey = (interviewId?: string,) => {
+    return [
+    `/interviews/${interviewId}/results`
+    ] as const;
+    }
+
     
+export const getGetInterviewResultsQueryOptions = <TData = Awaited<ReturnType<typeof getInterviewResults>>, TError = ErrorType<ErrorResponse>>(interviewId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewResults>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInterviewResultsQueryKey(interviewId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInterviewResults>>> = ({ signal }) => getInterviewResults(interviewId, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(interviewId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInterviewResults>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInterviewResultsQueryResult = NonNullable<Awaited<ReturnType<typeof getInterviewResults>>>
+export type GetInterviewResultsQueryError = ErrorType<ErrorResponse>
+
+
+export function useGetInterviewResults<TData = Awaited<ReturnType<typeof getInterviewResults>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewResults>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInterviewResults>>,
+          TError,
+          Awaited<ReturnType<typeof getInterviewResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInterviewResults<TData = Awaited<ReturnType<typeof getInterviewResults>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewResults>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInterviewResults>>,
+          TError,
+          Awaited<ReturnType<typeof getInterviewResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInterviewResults<TData = Awaited<ReturnType<typeof getInterviewResults>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewResults>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Interview Results
+ */
+
+export function useGetInterviewResults<TData = Awaited<ReturnType<typeof getInterviewResults>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewResults>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetInterviewResultsQueryOptions(interviewId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+

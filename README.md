@@ -26,6 +26,80 @@ Compose applies `db/prisma/migrations` and runs the seed before the API starts. 
 
 See [OpenAPI and Orval](#openapi-and-orval) for how a backend change becomes a frontend hook.
 
+## Ollama Setup
+
+AI Interviewer uses Ollama with `qwen2.5:3b` for local LLM evaluation.
+
+Two setup options are supported. Choose one based on your development environment.
+
+### Option A: Ollama on the host (default)
+
+Install Ollama on your computer and download the model:
+
+```bash
+ollama pull qwen2.5:3b
+```
+
+Verify that Ollama is running:
+
+```bash
+curl http://localhost:11434/api/version
+```
+
+Start the application:
+
+```bash
+docker compose up --build
+```
+
+By default, the API connects to Ollama through:
+
+`http://host.docker.internal:11434`
+
+No additional configuration is required.
+
+### Option B: Ollama in Docker (optional)
+
+This option does not require installing Ollama on the host.
+
+Start the Ollama container:
+
+```bash
+docker compose --profile ollama up -d ollama
+```
+
+Download the evaluation model into the container:
+
+```bash
+docker compose exec ollama ollama pull qwen2.5:3b
+```
+
+Start the application using the Docker Ollama endpoint:
+
+```bash
+EVALUATION_BASE_URL=http://ollama:11434 \
+docker compose --profile ollama up --build -d
+```
+
+The API communicates with Ollama through the internal Docker network.
+
+Models are stored in the persistent `ollama_data` volume, so they do not need to be downloaded on every startup.
+
+On macOS, containerized Ollama may be slower than the native installation due to differences in hardware acceleration.
+
+### Configuration
+
+The `ollama` Docker Compose profile is optional and disabled by default.
+
+The evaluation model and endpoint can be configured through:
+
+- `EVALUATION_BASE_URL`
+- `EVALUATION_MODEL`
+
+The default evaluation model is `qwen2.5:3b`.
+
+Both options use the same Evaluation module, prompts, and scoring contracts.
+
 ## OpenAPI and Orval
 
 FastAPI is the source of the contract. Each route and each Pydantic response model is described by the app, and FastAPI turns that into an OpenAPI document.
@@ -54,6 +128,18 @@ npm run generate
 Recordings are files on the `audio_data` Docker volume, mounted at `/data/audio` in the API container. PostgreSQL stores the path. The files are not in git.
 
 On a host such as Railway, attach a persistent volume to the API service at `/data/audio`. The Compose volume is only for local Docker.
+
+## Backend interview flow
+
+Interviews using predefined roles now connect audio upload, Whisper transcription, question evaluation, and final interview evaluation. Each question receives a score from 0 to 2. The final score ranges from 0 to 100 and includes an overall summary. The API saves the actual model and prompt version for both evaluations.
+
+Processing is synchronous. An answer advances the interview only after its recording, transcript, and evaluation are saved. The final answer also saves the overall evaluation before marking the interview completed. Confirmed submissions can be replayed with the same `clientTurnId` without repeating inference.
+
+`GET /interviews/{interviewId}/results` returns the interview status, ordered questions, candidate transcripts, question evaluations, and final evaluation. Unanswered questions have empty `answers` and a null `evaluation`; the overall `evaluation` stays null until completion. Question and interview evaluations include `score`, `summary`, `model`, and `promptVersion`.
+
+The complete evaluated flow currently covers predefined roles only. Custom roles keep their placeholder questions and audio-only submission behavior; their evaluations remain null. Automatic follow-ups and speech synthesis are not integrated.
+
+See [Run the backend interview flow](api/README.md) for Ollama setup, API requests, and retry behavior.
 
 ## Metrics
 

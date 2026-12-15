@@ -56,6 +56,7 @@ class Interview(Base):
     __table_args__ = (CheckConstraint(SOURCE_CHECK, name="interview_source_check"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    evaluation_enabled: Mapped[bool] = mapped_column(default=True, nullable=False)
     candidate_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("candidate.id"), nullable=False
     )
@@ -118,3 +119,37 @@ class InterviewTurn(Base):
     audio_sha256: Mapped[str | None] = mapped_column(Text)
     next_action: Mapped[str | None] = mapped_column(Text)
     next_question: Mapped[str | None] = mapped_column(Text)
+
+
+class JudgmentQuestion(Base):
+    __tablename__ = "judgment_question"
+    __table_args__ = (
+        CheckConstraint("score IN (0, 1, 2)", name="judgment_question_score_check"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    interview_question_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("interview_question.id"), nullable=False
+    )
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    prompt_version: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class JudgmentInterview(Base):
+    __tablename__ = "judgment_interview"
+    __table_args__ = (
+        CheckConstraint("score BETWEEN 0 AND 100", name="judgment_interview_score_check"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    interview_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("interview.id"), nullable=False
+    )
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    prompt_version: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
