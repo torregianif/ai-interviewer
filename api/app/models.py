@@ -6,8 +6,8 @@ Prisma creates and migrates these tables; keep names and types in sync with it.
 from datetime import datetime
 import uuid
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Text, Uuid
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, Text, Uuid
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
@@ -153,3 +153,49 @@ class JudgmentInterview(Base):
     model: Mapped[str] = mapped_column(Text, nullable=False)
     prompt_version: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class EvaluationMetric(Base):
+    __tablename__ = "evaluation_metric"
+    __table_args__ = (
+        Index("evaluation_metric_interview_created_idx", "interview_id", "created_at", "id"),
+        Index("evaluation_metric_submission_idx", "interview_id", "client_turn_id"),
+        CheckConstraint("elapsed_us >= 0", name="evaluation_metric_elapsed_check"),
+        CheckConstraint(
+            "operation IN ('question', 'interview_summary')",
+            name="evaluation_metric_operation_check",
+        ),
+        CheckConstraint(
+            "status IN ('succeeded', 'validation_failed', 'provider_failed', 'input_failed', 'internal_error')",
+            name="evaluation_metric_status_check",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    interview_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interview.id", ondelete="CASCADE"))
+    question_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interview_question.id", ondelete="CASCADE"))
+    client_turn_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    audio_sha256: Mapped[str] = mapped_column(Text)
+    prior_turn_ids: Mapped[list[str]] = mapped_column(JSON)
+    operation: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    elapsed_us: Mapped[int] = mapped_column(BigInteger)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    input_error_code: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[list["EvaluationAttemptMetric"]] = relationship(
+        cascade="all, delete-orphan", order_by="EvaluationAttemptMetric.number",
+    )
+
+
+class EvaluationAttemptMetric(Base):
+    __tablename__ = "evaluation_attempt_metric"
+    __table_args__ = (
+        CheckConstraint("number > 0", name="evaluation_attempt_metric_number_check"),
+    )
+
+    evaluation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("evaluation_metric.id", ondelete="CASCADE"), primary_key=True,
+    )
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    detail: Mapped[dict] = mapped_column(JSON)

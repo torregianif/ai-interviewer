@@ -21,6 +21,7 @@ from app.services.answer_processing import (
     load_evaluation_history,
     get_answer_processor,
 )
+from app.services.evaluation_metrics import record_evaluation
 from app.services.follow_up_generation import (
     FollowUpGenerator,
     PreviousTurn,
@@ -157,10 +158,22 @@ def submit_answer(
     db.rollback()
     judgments_to_save = []
     transcript = None
+    prior_answers = [
+        turn for turn in history
+        if turn.speaker == "candidate" and turn.kind in ("answer", "follow_up_answer")
+    ]
+    metric_scope = dict(
+        interview_id=interviewId, question_id=questionId, client_turn_id=clientTurnId,
+        audio_sha256=digest,
+    )
     if evaluate_answers:
         if not question.rubric or not question.rubric.strip():
-            raise APIError(status_code=409, detail="This question has no evaluation rubric.",
-                           error_code="QUESTION_RUBRIC_MISSING", retryable=False)
+            with record_evaluation(
+                db, **metric_scope, operation="question",
+                prior_turn_ids=[turn.id for turn in prior_answers],
+            ):
+                raise APIError(status_code=409, detail="This question has no evaluation rubric.",
+                               error_code="QUESTION_RUBRIC_MISSING", retryable=False)
         try:
             transcript = processor.transcribe(audio.file.read())
         except APIError as exc:
@@ -200,19 +213,25 @@ def submit_answer(
         action = NextAction(action=Action.END, question=None)
 
     if evaluate_answers and follow_up is None:
-        previous_answers = [t.transcript for t in history if t.speaker == "candidate"
-                            and t.kind in ("answer", "follow_up_answer")]
-        if any(not text or not text.strip() for text in previous_answers):
-            raise APIError(status_code=409, detail="An earlier answer is missing its transcript.",
-                           error_code="INVALID_EVALUATION_INPUT", retryable=False)
-        judgment = processor.evaluate_question(
-            question.text, question.rubric, [*previous_answers, transcript],
-        )
+        with record_evaluation(
+            db, **metric_scope, operation="question",
+            prior_turn_ids=[turn.id for turn in prior_answers],
+        ):
+            previous_answers = [turn.transcript for turn in prior_answers]
+            if any(not text or not text.strip() for text in previous_answers):
+                raise APIError(status_code=409, detail="An earlier answer is missing its transcript.",
+                               error_code="INVALID_EVALUATION_INPUT", retryable=False)
+            judgment = processor.evaluate_question(
+                question.text, question.rubric, [*previous_answers, transcript],
+            )
         # No flush before readiness: the current judgment is supplied explicitly.
         if action.action == Action.END:
-            if readiness_error is not None:
-                raise readiness_error
-            final = processor.evaluate_interview([*previous_judgments, judgment])
+            with record_evaluation(
+                db, **metric_scope, operation="interview_summary", prior_turn_ids=[],
+            ):
+                if readiness_error is not None:
+                    raise readiness_error
+                final = processor.evaluate_interview([*previous_judgments, judgment])
             judgments_to_save.append(JudgmentInterview(
                 id=uuid4(), interview_id=interviewId, score=final.score, summary=final.summary,
                 model=final.model, prompt_version=final.prompt_version,
