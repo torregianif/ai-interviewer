@@ -31,9 +31,9 @@ database persistence remain separate responsibilities.
   and structured input.
 - `interview_summary.py` defines and validates the summary-only JSON
   response contract.
-- `ollama_provider.py` supplies the question-judgment and interview-summary
-  schemas to the shared `local_llm` Ollama service and translates provider
-  errors into the evaluation contract.
+- `ollama_provider.py` supplies the question-judgment, interview-summary,
+  and follow-up schemas to the shared `local_llm` Ollama service and
+  translates provider errors into the evaluation contract.
 - `service.py` orchestrates question-level and interview-level evaluation,
   input validation, and corrective retries.
 - `exceptions.py` defines the evaluation exception hierarchy and
@@ -45,6 +45,12 @@ database persistence remain separate responsibilities.
   and the final POC model selection rationale.
 - `benchmarks/` contains the reference dataset, runner, metrics, and
   instructions for reproducible development comparisons.
+- `follow_up.py` defines the P2 eligibility policy, preserves the initial
+  question judgment, and orchestrates contextual follow-up generation.
+- `follow_up_prompts.py` defines the versioned follow-up instructions
+  and builds structured messages from the interview context.
+- `follow_up_response.py` defines the follow-up JSON schema and
+  validates generated questions, including the no-follow-up response.
 
 
 ### Evaluation flow
@@ -197,9 +203,9 @@ judgment = evaluate_question(
 | rubric | str | Non-empty question-specific evaluation criteria |
 | answers | list[str] | Non-empty list of non-empty candidate answers |
 
-The input contract accepts multiple answer transcripts associated
-with the same question, allowing future follow-up integration (P2)
-without changing the public evaluation interface.
+The question evaluator accepts multiple answer transcripts associated
+with the same question. P2 reuses this interface to produce the final
+judgment after a candidate answers a follow-up.
 
 The Evaluation module receives text only.
 Audio processing and transcription are handled externally.
@@ -231,6 +237,169 @@ rubric does not define score levels:
 | 2 | Correct or sufficient evidence |
 
 Python validates the assigned score without recalculating it.
+
+
+### Contextual Follow-Up Evaluation
+
+Evaluation P2 provides a public interface for deciding whether a
+candidate needs a follow-up question and, when eligible, generating
+one contextual question using the configured local LLM.
+
+The implementation reuses the existing P1 question evaluator.
+Backend owns transcription, follow-up limits, interaction flow,
+and persistence.
+
+#### Public Interface
+
+```python
+from evaluation import evaluate_for_follow_up
+
+decision = evaluate_for_follow_up(
+    question="How did you resolve a flaky test?",
+    rubric=(
+        "Explain the root cause, corrective action, "
+        "validation, and observed outcome."
+    ),
+    answer=(
+        "I identified a race condition and separated "
+        "the installer engine from the UI."
+    ),
+    remaining_follow_ups=1,
+)
+
+initial_judgment = decision.initial_judgment
+follow_up_question = decision.follow_up_question
+```
+
+#### Input Contract
+
+| Field | Type | Description |
+|---|---|---|
+| `question` | `str` | Non-empty original interview question. |
+| `rubric` | `str` | Non-empty question-specific scoring criteria. |
+| `answer` | `str` | Non-empty initial candidate transcript. |
+| `remaining_follow_ups` | `int` | Non-negative number of follow-up opportunities remaining. |
+
+Boolean values are not accepted as integers for
+`remaining_follow_ups`.
+
+#### Output Contract
+
+The function returns a `FollowUpDecision`.
+
+| Field | Type | Description |
+|---|---|---|
+| `initial_judgment` | `QuestionJudgment` | Validated P1 judgment for the initial answer. |
+| `follow_up_question` | `str \| None` | Generated question, or `None` if no follow-up is produced. |
+| `model` | `str \| None` | Model that generated the accepted follow-up. |
+| `prompt_version` | `str \| None` | Follow-up prompt version. |
+
+The initial judgment includes its own model and prompt metadata.
+
+When no follow-up is produced, `follow_up_question`, `model`,
+and `prompt_version` are `None`.
+
+A successful follow-up generation uses prompt version
+`follow-up-v1`.
+
+#### Eligibility Policy
+
+The initial POC uses the following deterministic policy:
+
+- Score `0`: no follow-up.
+- Score `1`: eligible when `remaining_follow_ups > 0`.
+- Score `2`: no follow-up.
+- No remaining follow-ups: no generation, regardless of score.
+
+Eligibility does not guarantee generation. The LLM may return
+an empty question when it cannot produce a useful, non-leading
+follow-up.
+
+Only one follow-up question is generated per invocation.
+Backend enforces the interview's configured follow-up limit.
+
+#### Generation and Validation
+
+The generator receives:
+
+- Original interview question.
+- Question-specific rubric.
+- Initial candidate answer.
+- Initial judgment summary.
+
+It must return a JSON object containing exactly one string field:
+
+```json
+{
+  "follow_up_question": "How did you validate the refactor?"
+}
+```
+
+An empty string means no follow-up.
+
+Non-empty questions must satisfy the deterministic output
+contract: one question, a maximum of 240 characters, no line
+breaks, and exactly one question mark at the end.
+
+The generator must not reveal rubric answers, scores, or
+evaluation results.
+
+If the generated response violates the output contract,
+Evaluation performs one corrective retry.
+
+Invalid inputs raise `InvalidEvaluationInput`.
+Provider failures raise `EvaluationProviderError` without
+an automatic provider retry.
+Invalid output after the corrective retry propagates the
+applicable `InvalidEvaluationResponse` subclass.
+
+Deterministic validation does not guarantee that a question
+is semantically relevant or technically correct.
+
+#### Backend Integration and Final Judgment
+
+The initial judgment is provisional if a follow-up is generated.
+
+After transcribing the initial answer, Backend calls
+`evaluate_for_follow_up()` with the remaining follow-up capacity.
+
+If `follow_up_question` is `None`, Backend can use
+`initial_judgment` as the final question judgment.
+
+If a follow-up is generated, Backend presents the question,
+collects the candidate's response, and transcribes it.
+
+Once both transcripts are available, Backend reevaluates
+the original question using the existing P1 interface:
+
+```python
+from evaluation import evaluate_question
+
+final_judgment = evaluate_question(
+    question=original_question,
+    rubric=rubric,
+    answers=[initial_transcript, follow_up_transcript],
+)
+```
+
+The final score is assigned from the combined evidence.
+A follow-up does not automatically increase the score.
+
+Backend must persist exactly one final `QuestionJudgment`
+per interview question. A provisional judgment must not
+be included in interview-level scoring.
+
+Backend remains responsible for:
+
+- Tracking and enforcing remaining follow-up capacity.
+- Returning the follow-up question through the API.
+- Collecting and transcribing follow-up audio.
+- Handling evaluation and generation failures.
+- Persisting the final judgment and its metadata.
+- Calculating interview-level results only from final judgments.
+
+Evaluation P2 does not modify database records, API routes,
+or the existing interview-level scoring policy.
 
 
 ### Interview-Level Scoring & Summary
@@ -362,10 +531,13 @@ The request timeout is 120 seconds per provider attempt.
 
 Scores of 0, 1, and 2 are valid evaluation outcomes.
 
-Technical failures must never be interpreted as a candidate score of zero.
+Technical failures must never be interpreted as a candidate
+score of zero.
 
-Follow-up eligibility and orchestration remain outside the current
-P1 scope and are reserved for P2.
+Evaluation P2 implements deterministic follow-up eligibility and
+contextual question generation. Backend remains responsible for
+interview orchestration, follow-up limits, transcription, and
+persistence of the final judgment.
 
 ## Prompt Versioning
 
@@ -409,7 +581,7 @@ the declared test dependencies:
 docker build --progress=plain \
   -t ai-interviewer-evaluation:coverage \
   -f modules/evaluation/Dockerfile \
-  modules/evaluation
+  .
 ```
 
 Run the full module suite without network access and measure the production
@@ -550,42 +722,77 @@ Interview-Level Evaluation:
 - Explicit error propagation without partial results.
 - Model and prompt version metadata attached to successful judgments.
 
-Both evaluation flows use the shared `local_llm` Ollama provider.
+Follow-Up Evaluation:
+
+- Deterministic eligibility based on the initial question score
+  and remaining follow-up capacity.
+- Contextual generation of at most one follow-up question per call.
+- Versioned follow-up prompt (`follow-up-v1`).
+- Structured JSON response validation.
+- Support for declining follow-up generation.
+- One corrective retry for invalid generated output.
+- Provider error propagation without automatic transport retries.
+- Public `FollowUpDecision` and `evaluate_for_follow_up()` interface.
+- Reuse of the existing question evaluator for final scoring.
+
+The question evaluator, interview summarizer, and follow-up
+generator use the shared `local_llm` Ollama provider.
+
 
 ### Validation
 
-The final implementation was validated with mocked provider
-responses and real local Qwen 2.5 3B inference.
+The Evaluation P2 implementation was validated with mocked
+provider responses and real local Qwen 2.5 3B inference.
 
 Latest automated validation:
 
-- 207 tests passed.
+- 228 tests passed.
 - 84 subtests passed.
-- 219/219 production statements covered.
-- 50/50 production branches covered.
+- 226/226 production statements covered.
+- 58/58 production branches covered.
 - 100% statement and branch coverage of the production
   `evaluation` package.
 
-Tests verify the interview-level metadata contract,
-including the model identifier returned after a successful
-corrective retry.
+Tests cover follow-up eligibility, prompt construction,
+structured response validation, provider integration,
+corrective retries, failure propagation, and public API exports.
 
-A real interview-level invocation with question scores
-`[2, 1, 0]` produced the expected final score of `50`.
+Real local inference was exercised with a technical interview
+scenario involving Playwright and intermittent test failures.
 
-The updated `interview-summary-v2` prompt improved the
-representation of missing evidence, but minor semantic
-imprecisions remain possible.
+Observed results:
+
+- Initial question judgment: 1/2.
+- A contextual follow-up was successfully generated.
+- Final judgment after a simulated follow-up answer: 2/2.
+- Model: `qwen2.5:3b`.
+- Follow-up prompt version: `follow-up-v1`.
+- Final question evaluation prompt version:
+  `question-evaluation-v2-candidate-2`.
+
+The follow-up focused on validating the corrective action
+described in the initial answer.
+
+The additional candidate answer was simulated for testing.
+
+These observations demonstrate successful execution of the
+P2 module flow for this scenario. They do not establish
+general follow-up quality, scoring accuracy, or reliability
+across different interview questions and candidate answers.
+
+End-to-end Backend integration and persistence remain untested.
+
 
 ### Outside This Delivery
 
-- Follow-up orchestration.
-- Broad independent semantic validation.
+- Backend orchestration of the follow-up conversation,
+  including API responses, transcription, and persistence.
+- End-to-end integration with Backend and Frontend.
+- Integration of provisional evaluations and follow-up
+  generation into the evaluation metrics pipeline.
+- Broad independent semantic validation of generated follow-ups
+  and evaluation judgments.
 - Replacement of the existing `accuracy_run()` scaffold.
 
 Automated test coverage does not establish scoring accuracy,
-summary factuality, fairness, or hiring suitability.
-
-See [Interview Evaluation Contract](docs/interview_evaluation_contract.md)
-for the detailed scoring policy, error behavior, and integration
-boundaries.
+follow-up relevance, fairness, or hiring suitability.

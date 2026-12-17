@@ -14,6 +14,10 @@ from evaluation.service import (
     evaluate_interview,
     evaluate_question,
 )
+from evaluation.follow_up import (
+    FollowUpDecision,
+    evaluate_for_follow_up,
+)
 
 __all__ = [
     "AccuracyRun",
@@ -28,4 +32,6 @@ __all__ = [
     "accuracy_run",
     "evaluate_interview",
     "evaluate_question",
+    "FollowUpDecision",
+    "evaluate_for_follow_up",
 ]
