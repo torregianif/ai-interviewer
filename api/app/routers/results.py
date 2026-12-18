@@ -10,11 +10,14 @@ from app.db import get_db
 from app.errors import APIError, ErrorResponse
 from app.models import Interview, InterviewQuestion, InterviewTurn, JudgmentInterview, JudgmentQuestion
 
+from app.routers.interviewer_audio import audio_url
+
 router = APIRouter(prefix="/interviews", tags=["interviews"])
 
 
 class QuestionEvaluationResult(BaseModel):
     score: int = Field(ge=0, le=2)
+    summaryAudioUrl: str
     summary: str
     model: str
     promptVersion: str
@@ -22,6 +25,7 @@ class QuestionEvaluationResult(BaseModel):
 
 class InterviewEvaluationResult(BaseModel):
     score: int = Field(ge=0, le=100)
+    summaryAudioUrl: str
     summary: str
     model: str
     promptVersion: str
@@ -34,6 +38,7 @@ class AnswerTranscript(BaseModel):
 
 
 class QuestionResult(BaseModel):
+    audioUrl: str
     questionId: UUID
     position: int
     text: str
@@ -95,10 +100,10 @@ def get_interview_results(
     for question in questions:
         judgment = by_question.get(question.id)
         items.append(QuestionResult(
-            questionId=question.id, position=question.position, text=question.text,
+            audioUrl=audio_url(interviewId, "questions", question.id), questionId=question.id, position=question.position, text=question.text,
             answers=answers.get(question.id, []),
             evaluation=QuestionEvaluationResult(
-                score=judgment.score, summary=judgment.summary,
+                summaryAudioUrl=audio_url(interviewId, "question-summaries", judgment.id), score=judgment.score, summary=judgment.summary,
                 model=judgment.model, promptVersion=judgment.prompt_version,
             ) if judgment else None,
         ))
@@ -106,7 +111,7 @@ def get_interview_results(
         interviewId=interview.id, status=interview.status, source=interview.source,
         endedAt=interview.ended_at, questions=items,
         evaluation=InterviewEvaluationResult(
-            score=final.score, summary=final.summary,
+            summaryAudioUrl=audio_url(interviewId, "interview-summaries", final.id), score=final.score, summary=final.summary,
             model=final.model, promptVersion=final.prompt_version,
         ) if final else None,
     )

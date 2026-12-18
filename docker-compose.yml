@@ -49,6 +49,7 @@ services:
     volumes:
       - ./api:/app
       - ./modules:/modules
+      - interviewer_audio:/data/interviewer-audio
       - audio_data:/data/audio
       - speech_models:/data/speech-models
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app --reload-dir /modules
@@ -82,6 +83,7 @@ services:
 
 volumes:
   postgres_data:
+  interviewer_audio:
   audio_data:
   speech_models:
   ollama_data:
