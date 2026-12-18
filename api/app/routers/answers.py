@@ -146,11 +146,27 @@ def submit_answer(
     save_recording(path, audio)
     evaluate_answers = interview.source == "bank" and interview.evaluation_enabled
     previous_judgments = []
+    summary_prior_turn_ids = []
     readiness_error = None
     if evaluate_answers and len(pending) == 1:
         # A follow-up may keep this question open. Apply readiness errors only at END.
         try:
             previous_judgments = load_evaluation_history(db, interviewId, questionId)
+            summary_prior_turn_ids = db.scalars(
+                select(InterviewTurn.id)
+                .join(InterviewQuestion)
+                .where(
+                    InterviewQuestion.interview_id == interviewId,
+                    InterviewTurn.speaker == "candidate",
+                    InterviewTurn.kind.in_(("answer", "follow_up_answer")),
+                )
+                .order_by(
+                    InterviewQuestion.position,
+                    InterviewQuestion.id,
+                    InterviewTurn.sequence,
+                    InterviewTurn.id,
+                )
+            ).all()
         except APIError as exc:
             readiness_error = exc
     expected_state = interview_snapshot(db, interviewId)
@@ -215,7 +231,8 @@ def submit_answer(
     if evaluate_answers and follow_up is None:
         if action.action == Action.END and readiness_error is not None:
             with record_evaluation(
-                db, **metric_scope, operation="interview_summary", prior_turn_ids=[],
+                db, **metric_scope, operation="interview_summary",
+                prior_turn_ids=summary_prior_turn_ids,
             ):
                 raise readiness_error
 
@@ -233,7 +250,8 @@ def submit_answer(
         # No flush before readiness: the current judgment is supplied explicitly.
         if action.action == Action.END:
             with record_evaluation(
-                db, **metric_scope, operation="interview_summary", prior_turn_ids=[],
+                db, **metric_scope, operation="interview_summary",
+                prior_turn_ids=summary_prior_turn_ids,
             ):
                 final = processor.evaluate_interview([*previous_judgments, judgment])
             judgments_to_save.append(JudgmentInterview(

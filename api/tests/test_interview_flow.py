@@ -241,7 +241,8 @@ def test_evaluation_metrics_keep_failed_attempts_and_aggregate_interview(flow, m
     accepted = flow.client.post(url(flow, 0), data=submission, files=FILES)
     assert accepted.status_code == 201
     assert flow.client.post(url(flow, 0), data=submission, files=FILES).json() == accepted.json()
-    assert flow.client.post(url(flow, 1), data=form(), files=FILES).status_code == 201
+    completed = flow.client.post(url(flow, 1), data=form(), files=FILES)
+    assert completed.status_code == 201
     report = flow.client.get(metrics_url).json()
     assert report["answers"][0]["turnId"] == accepted.json()["turnId"]
     assert len(report["answers"][0]["evaluations"]) == 2
@@ -254,6 +255,11 @@ def test_evaluation_metrics_keep_failed_attempts_and_aggregate_interview(flow, m
     assert totals["totalTokens"] == 660
     assert Decimal(totals["estimatedCostUsd"]) == Decimal("0.00072")
     assert totals["evaluationLatencyMs"] >= totals["providerLatencyMs"] >= 0
+    summary_id = report["interviewSummaryEvaluations"][0]["evaluationId"]
+    summary_detail = flow.client.get(f"{metrics_url}/evaluations/{summary_id}").json()
+    assert summary_detail["contributingTurnIds"] == [
+        accepted.json()["turnId"], completed.json()["turnId"],
+    ]
     assert flow.client.get(
         f"/interviews/{uuid4()}/metrics/evaluations/{failed['evaluationId']}"
     ).status_code == 404

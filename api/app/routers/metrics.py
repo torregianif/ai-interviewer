@@ -90,7 +90,7 @@ def get_interview_evaluation_metrics(
                        error_code="EVALUATION_METRICS_NOT_FOUND", retryable=False)
     run, turn_id = rows[0]
     contributing_turns = [UUID(value) for value in run.prior_turn_ids]
-    if turn_id is not None and run.operation == "question":
+    if turn_id is not None:
         contributing_turns.append(turn_id)
     return EvaluationDetail(
         **evaluation_summary(run, turn_id).model_dump(),
