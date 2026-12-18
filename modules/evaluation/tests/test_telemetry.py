@@ -11,30 +11,27 @@ MESSAGES = [
 ]
 
 
-def test_evaluation_succeeds_when_prompt_token_estimation_fails(
-    monkeypatch, caplog,
-):
+def test_evaluation_succeeds_when_prompt_token_estimation_fails(caplog):
+    messages = [
+        MESSAGES[0],
+        {"role": "user", "content": "not valid JSON"},
+    ]
     request = Mock(return_value=ProviderResponse(
         content='{"score":2}',
         model="test-model",
         telemetry={"prompt_eval_count": 42, "eval_count": 7},
     ))
-    monkeypatch.setattr(
-        telemetry,
-        "_message_usage",
-        Mock(side_effect=ValueError("estimation failed")),
-    )
 
     with telemetry.collect_trace() as trace:
         response, parsed = telemetry.evaluate_attempt(
             request,
             lambda content: content,
-            MESSAGES,
+            messages,
             "test-v1",
         )
 
     assert parsed == response.content
-    request.assert_called_once_with(MESSAGES)
+    request.assert_called_once_with(messages)
     assert trace.attempts[0]["status"] == "succeeded"
     assert trace.attempts[0]["messages"] == []
     assert trace.attempts[0]["provider"] == {
