@@ -4,10 +4,12 @@
  * AI Interviewer API
  * OpenAPI spec version: 0.1.0
  */
+import type { NextActionAudioUrl } from './nextActionAudioUrl';
 import type { Action } from './action';
 import type { NextActionQuestion } from './nextActionQuestion';
 
 export interface NextAction {
+  audioUrl?: NextActionAudioUrl;
   action: Action;
   question: NextActionQuestion;
 }

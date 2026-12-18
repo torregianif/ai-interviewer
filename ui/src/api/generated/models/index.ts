@@ -27,6 +27,7 @@ export * from './interviewResultsResponseEndedAt';
 export * from './interviewResultsResponseEvaluation';
 export * from './metricsResponse';
 export * from './nextAction';
+export * from './nextActionAudioUrl';
 export * from './nextActionQuestion';
 export * from './questionEvaluationResult';
 export * from './questionResult';

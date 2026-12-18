@@ -8,6 +8,7 @@ import type { AnswerTranscript } from './answerTranscript';
 import type { QuestionResultEvaluation } from './questionResultEvaluation';
 
 export interface QuestionResult {
+  audioUrl: string;
   questionId: string;
   position: number;
   text: string;
