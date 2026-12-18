@@ -23,6 +23,7 @@ from evaluation.prompts import (
     QUESTION_PROMPT_VERSION,
     build_question_messages,
 )
+from evaluation.telemetry import evaluate_attempt
 
 STUB_ACCURACY_MATCHED = 12
 STUB_ACCURACY_TOTAL = 15
@@ -145,10 +146,10 @@ def evaluate_question(
         answers=answers,
     )
 
-    response = request_question_judgment(messages)
-
     try:
-        judgment = parse_question_judgment(response.content)
+        response, judgment = evaluate_attempt(
+            request_question_judgment, parse_question_judgment, messages, QUESTION_PROMPT_VERSION
+        )
 
     except InvalidEvaluationResponse:
         # Allow one corrective retry for contract violations.
@@ -166,8 +167,10 @@ def evaluate_question(
             *messages[1:],
         ]
 
-        response = request_question_judgment(retry_messages)
-        judgment = parse_question_judgment(response.content)
+        response, judgment = evaluate_attempt(
+            request_question_judgment, parse_question_judgment, retry_messages,
+            QUESTION_PROMPT_VERSION, corrective=True,
+        )
 
     # Attach execution metadata from trusted application components
     # rather than relying on the LLM to generate it.
@@ -209,10 +212,11 @@ def evaluate_interview(
     )
 
     messages = build_interview_summary_messages(question_judgments)
-    response = request_interview_summary(messages)
-
     try:
-        summary = parse_interview_summary(response.content)
+        response, summary = evaluate_attempt(
+            request_interview_summary, parse_interview_summary, messages,
+            INTERVIEW_SUMMARY_PROMPT_VERSION,
+        )
 
     except InvalidEvaluationResponse:
         # One corrective retry for an invalid summary contract.
@@ -231,8 +235,10 @@ def evaluate_interview(
             *messages[1:],
         ]
 
-        response = request_interview_summary(retry_messages)
-        summary = parse_interview_summary(response.content)
+        response, summary = evaluate_attempt(
+            request_interview_summary, parse_interview_summary, retry_messages,
+            INTERVIEW_SUMMARY_PROMPT_VERSION, corrective=True,
+        )
 
     return InterviewJudgment(
         score=score,
