@@ -63,7 +63,7 @@ def test_end_is_atomic_and_replayable(
 
     retry = client.post(url(last), data=form, files=files)
     assert retry.status_code == 201
-    assert retry.json()["nextAction"] == {"action": "end", "question": None}
+    assert retry.json()["nextAction"] == {"audioUrl": None, "action": "end", "question": None}
     with sqlite_session_factory() as session:
         stored = session.get(Interview, UUID(interview["id"]))
         ended_at = stored.ended_at

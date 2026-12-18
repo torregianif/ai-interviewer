@@ -86,7 +86,7 @@
             }
           },
           "422": {
-            "description": "Unprocessable Entity",
+            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
@@ -114,6 +114,90 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/interviews/{interview_id}/audio/{kind}/{item_id}": {
+      "get": {
+        "tags": [
+          "interviews"
+        ],
+        "summary": "Play Audio",
+        "operationId": "playInterviewerAudio",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "questions",
+                "turns",
+                "question-summaries",
+                "interview-summaries"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "audio/wav": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         }
       }
@@ -196,7 +280,7 @@
                 }
               }
             },
-            "description": "Request Entity Too Large"
+            "description": "Content Too Large"
           },
           "415": {
             "content": {
@@ -216,7 +300,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "500": {
             "content": {
@@ -289,7 +373,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "500": {
             "content": {
@@ -363,7 +447,7 @@
             }
           },
           "422": {
-            "description": "Unprocessable Entity",
+            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
@@ -700,6 +784,10 @@
             "minimum": 0.0,
             "title": "Score"
           },
+          "summaryAudioUrl": {
+            "type": "string",
+            "title": "Summaryaudiourl"
+          },
           "summary": {
             "type": "string",
             "title": "Summary"
@@ -716,6 +804,7 @@
         "type": "object",
         "required": [
           "score",
+          "summaryAudioUrl",
           "summary",
           "model",
           "promptVersion"
@@ -724,6 +813,10 @@
       },
       "InterviewQuestionItem": {
         "properties": {
+          "audioUrl": {
+            "type": "string",
+            "title": "Audiourl"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -740,6 +833,7 @@
         },
         "type": "object",
         "required": [
+          "audioUrl",
           "id",
           "position",
           "text"
@@ -826,6 +920,17 @@
       },
       "NextAction": {
         "properties": {
+          "audioUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiourl"
+          },
           "action": {
             "$ref": "#/components/schemas/Action"
           },
@@ -856,6 +961,10 @@
             "minimum": 0.0,
             "title": "Score"
           },
+          "summaryAudioUrl": {
+            "type": "string",
+            "title": "Summaryaudiourl"
+          },
           "summary": {
             "type": "string",
             "title": "Summary"
@@ -872,6 +981,7 @@
         "type": "object",
         "required": [
           "score",
+          "summaryAudioUrl",
           "summary",
           "model",
           "promptVersion"
@@ -880,6 +990,10 @@
       },
       "QuestionResult": {
         "properties": {
+          "audioUrl": {
+            "type": "string",
+            "title": "Audiourl"
+          },
           "questionId": {
             "type": "string",
             "format": "uuid",
@@ -913,6 +1027,7 @@
         },
         "type": "object",
         "required": [
+          "audioUrl",
           "questionId",
           "position",
           "text",

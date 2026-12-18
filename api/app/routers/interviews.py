@@ -14,6 +14,8 @@ from app.services.interviews import (
     get_interview_service,
 )
 
+from app.routers.interviewer_audio import audio_url
+
 router = APIRouter(prefix="/interviews", tags=["interviews"])
 
 # Same limits the start-interview form checks in ui/src/start-interview/utils.ts.
@@ -74,6 +76,7 @@ def unique_skills(skills: list[str] | None) -> list[str]:
 
 
 class InterviewQuestionItem(BaseModel):
+    audioUrl: str
     id: UUID
     position: int
     text: str
@@ -112,7 +115,7 @@ def create_interview(
         answerTimeSeconds=created.answer_time_seconds,
         maxFollowUps=created.max_follow_ups,
         questions=[
-            InterviewQuestionItem(id=q.id, position=q.position, text=q.text)
+            InterviewQuestionItem(id=q.id, position=q.position, text=q.text, audioUrl=audio_url(created.id, "questions", q.id))
             for q in created.questions
         ],
     )

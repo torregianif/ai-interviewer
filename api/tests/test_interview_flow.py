@@ -103,6 +103,7 @@ def test_complete_bank_interview_and_query_results(flow, scores, expected):
         current = results(flow)
         item = current["questions"][index]
         assert item["questionId"] == flow.interview["questions"][index]["id"]
+        assert item["evaluation"].pop("summaryAudioUrl").startswith(f"/interviews/{flow.interview['id']}/audio/")
         assert item["evaluation"] == {
             "score": score, "summary": f"Assessment {index}.", "model": "question-model",
             "promptVersion": QUESTION_PROMPT_VERSION,
@@ -119,6 +120,7 @@ def test_complete_bank_interview_and_query_results(flow, scores, expected):
             assert current["questions"][1]["answers"] == []
     assert current["status"] == "completed"
     assert current["endedAt"] is not None
+    assert current["evaluation"].pop("summaryAudioUrl").startswith(f"/interviews/{flow.interview['id']}/audio/")
     assert current["evaluation"] == {
         "score": expected, "summary": "Overall assessment.", "model": "summary-model",
         "promptVersion": INTERVIEW_SUMMARY_PROMPT_VERSION,
@@ -403,3 +405,19 @@ def test_silence_cleanup_preserves_concurrent_success(flow, silent_finishes_firs
         turn = session.get(InterviewTurn, UUID(response.json()["turnId"]))
         assert (flow.directory / turn.audio_url).read_bytes() == b"recording"
     assert_stored(flow, 1)
+
+
+def test_play_question_audio(flow, monkeypatch):
+    monkeypatch.setenv("INTERVIEWER_AUDIO_DIR", str(flow.directory / "voice"))
+    synth = Mock(side_effect=[SpeechProviderError("Unavailable"), b"cached wav"])
+    monkeypatch.setattr(answer_processing.speech, "synthesize", synth)
+    question = flow.interview["questions"][0]
+    url = question["audioUrl"]
+    assert flow.client.get(url.replace(flow.interview["id"], str(uuid4()))).status_code == 404
+    assert flow.client.get(url).status_code == 503
+    for _ in range(2):
+        response = flow.client.get(url)
+        assert response.headers["content-type"] == "audio/wav"
+        assert response.content == b"cached wav"
+    assert synth.call_count == 2
+    synth.assert_called_with(question["text"])

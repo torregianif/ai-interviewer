@@ -48,7 +48,7 @@ def test_last_question_generates_follow_ups_before_end(
         data = {**data, "clientTurnId": str(uuid4()), "answerType": "normal" if i == 0 else "follow_up_answer"}
         response = client.post(url, data=data, files=files)
         assert response.status_code == 201
-        expected = {"action": "followup", "question": generator.result} if i < follow_up_limit else {"action": "end", "question": None}
+        expected = {"audioUrl": f"/interviews/{interview['id']}/audio/turns/{response.json()['turnId']}", "action": "followup", "question": generator.result} if i < follow_up_limit else {"audioUrl": None, "action": "end", "question": None}
         assert response.json()["nextAction"] == expected
         assert client.post(url, data=data, files=files).json() == response.json()
         with sqlite_session_factory() as session:

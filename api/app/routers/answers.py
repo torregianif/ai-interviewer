@@ -27,6 +27,8 @@ from app.services.follow_up_generation import (
     get_follow_up_generator,
 )
 
+from app.routers.interviewer_audio import audio_url
+
 router = APIRouter(prefix="/interviews", tags=["interviews"], route_class=AudioUploadRoute)
 
 
@@ -37,6 +39,7 @@ class Action(str, Enum):
 
 
 class NextAction(BaseModel):
+    audioUrl: str | None = None
     action: Action
     question: str | None
 
@@ -50,7 +53,7 @@ def conflict(detail: str) -> APIError:
     return APIError(status_code=409, detail=detail, error_code="TURN_CONFLICT", retryable=False)
 
 
-def replay(turn: InterviewTurn, question_id: UUID, kind: str, ended_by: str, digest: str) -> AnswerResponse:
+def replay(interview_id: UUID, turn: InterviewTurn, question_id: UUID, kind: str, ended_by: str, digest: str) -> AnswerResponse:
     if (turn.interview_question_id, turn.kind, turn.ended_by, turn.audio_sha256) != (
         question_id, kind, ended_by, digest
     ):
@@ -59,7 +62,7 @@ def replay(turn: InterviewTurn, question_id: UUID, kind: str, ended_by: str, dig
     # Previously stored responses used a space and signalled the end with null.
     if action == "next question":
         action = Action.NEXT_QUESTION if turn.next_question is not None else Action.END
-    return AnswerResponse(turnId=turn.id, nextAction=NextAction(action=action, question=turn.next_question))
+    return AnswerResponse(turnId=turn.id, nextAction=NextAction(action=action, question=turn.next_question, audioUrl=audio_url(interview_id, "turns", turn.id) if turn.next_question else None))
 
 
 def interview_snapshot(db: Session, interview_id: UUID) -> tuple:
@@ -116,7 +119,7 @@ def submit_answer(
     by_key = select(InterviewTurn).where(InterviewTurn.client_turn_id == clientTurnId)
     existing = db.scalar(by_key)
     if existing:
-        return replay(existing, questionId, kind, endedBy, digest)
+        return replay(interviewId, existing, questionId, kind, endedBy, digest)
     if interview.ended_at is not None:
         raise conflict("The interview has ended.")
 
@@ -168,7 +171,7 @@ def submit_answer(
                 db.scalar(select(Interview.id).where(Interview.id == interviewId).with_for_update())
                 existing = db.scalar(by_key)
                 if existing:
-                    return replay(existing, questionId, kind, endedBy, digest)
+                    return replay(interviewId, existing, questionId, kind, endedBy, digest)
                 path.unlink(missing_ok=True)
             raise
         finally:
@@ -229,7 +232,7 @@ def submit_answer(
     interview = db.scalar(select(Interview).where(Interview.id == interviewId).with_for_update())
     existing = db.scalar(by_key)
     if existing:
-        return replay(existing, questionId, kind, endedBy, digest)
+        return replay(interviewId, existing, questionId, kind, endedBy, digest)
     if interview is None or interview_snapshot(db, interviewId) != expected_state:
         raise conflict("The interview changed while processing this answer. Submit its current question.")
     # A concurrent silent transcription may have discarded the shared recording.
@@ -258,8 +261,10 @@ def submit_answer(
         db.rollback()
         existing = db.scalar(by_key)
         if existing:
-            return replay(existing, questionId, kind, endedBy, digest)
+            return replay(interviewId, existing, questionId, kind, endedBy, digest)
         raise
     # Retain the durable recording even if processing or commit fails.
     db.commit()
+    if action.question:
+        action.audioUrl = audio_url(interviewId, "turns", turn_id)
     return AnswerResponse(turnId=turn_id, nextAction=action)

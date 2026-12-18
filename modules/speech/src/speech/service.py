@@ -1,6 +1,5 @@
+from speech.tts_provider import synthesize_speech
 from speech.whisper_provider import transcribe_audio
-
-STUB_AUDIO = b"stub-audio"
 
 
 def transcribe(audio: bytes) -> str:
@@ -8,5 +7,4 @@ def transcribe(audio: bytes) -> str:
 
 
 def synthesize(text: str) -> bytes:
-    del text
-    return STUB_AUDIO
+    return synthesize_speech(text)
