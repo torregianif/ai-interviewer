@@ -14,6 +14,7 @@ from local_llm import (
     request_structured_output,
 )
 
+from evaluation.follow_up_response import FOLLOW_UP_SCHEMA
 from evaluation.exceptions import EvaluationProviderError
 from evaluation.interview_summary import INTERVIEW_SUMMARY_SCHEMA
 
@@ -53,6 +54,13 @@ def request_interview_summary(
     return _request_structured_judgment(messages, INTERVIEW_SUMMARY_SCHEMA)
 
 
+def request_follow_up_question(
+    messages: list[dict[str, str]],
+) -> ProviderResponse:
+    """Request one contextual follow-up using the shared Ollama provider."""
+    return _request_structured_judgment(messages, FOLLOW_UP_SCHEMA)
+
+
 __all__ = [
     "DEFAULT_BASE_URL",
     "DEFAULT_MODEL",
@@ -66,4 +74,6 @@ __all__ = [
     "QUESTION_JUDGMENT_SCHEMA",
     "request_interview_summary",
     "request_question_judgment",
+    "FOLLOW_UP_SCHEMA",
+    "request_follow_up_question",
 ]
