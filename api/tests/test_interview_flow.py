@@ -207,12 +207,18 @@ def test_evaluation_metrics_keep_failed_attempts_and_aggregate_interview(flow, m
         model: {"version": "test-v1", "inputUsdPerMillion": "1", "outputUsdPerMillion": "2"}
         for model in ("question-model", "summary-model")
     }))
-    usage = {"prompt_eval_count": 100, "eval_count": 10, "eval_duration": 1_000_000}
-    invalid = ProviderResponse("not json", "question-model", usage)
-    valid = ProviderResponse('{"score":2,"summary":"Valid."}', "question-model", usage)
+    usage = {
+        "requestedModel": "question-model", "prompt_eval_count": 100,
+        "eval_count": 10, "eval_duration": 1_000_000,
+    }
+    invalid = ProviderResponse("not json", "question-model:latest", usage)
+    valid = ProviderResponse(
+        '{"score":2,"summary":"Valid."}', "question-model:latest", usage,
+    )
     flow.question_provider.side_effect = [invalid, invalid, invalid, valid, valid]
     flow.summary_provider.return_value = ProviderResponse(
-        '{"summary":"Complete."}', "summary-model", usage,
+        '{"summary":"Complete."}', "summary-model:latest",
+        {**usage, "requestedModel": "summary-model"},
     )
     metrics_url = f"/interviews/{flow.interview['id']}/metrics"
     assert flow.client.get(metrics_url).json()["answers"] == []

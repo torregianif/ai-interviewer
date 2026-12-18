@@ -37,9 +37,22 @@ def _pricing() -> dict[str, Any]:
 
 def _add_cost(attempt: dict[str, Any], pricing: dict[str, Any]) -> None:
     provider = attempt.get("provider", {})
-    rate = pricing.get(attempt.get("model") or provider.get("requestedModel"))
-    if rate is None:
+    response_model = attempt.get("model")
+    requested_model = provider.get("requestedModel")
+    if response_model in pricing:
+        pricing_model = response_model
+    elif requested_model in pricing:
+        pricing_model = requested_model
+    else:
+        if pricing:
+            logger.warning(
+                "No evaluation token pricing configured for response model %r "
+                "or requested model %r",
+                response_model,
+                requested_model,
+            )
         return
+    rate = pricing[pricing_model]
     try:
         version = rate["version"]
         input_rate = Decimal(str(rate["inputUsdPerMillion"]))
@@ -62,7 +75,7 @@ def _add_cost(attempt: dict[str, Any], pricing: dict[str, Any]) -> None:
             "totalUsd": None if total is None else str(total),
         }
     except (TypeError, KeyError, ValueError, DecimalException):
-        logger.warning("Invalid evaluation token pricing for the configured model")
+        logger.warning("Invalid evaluation token pricing for model %r", pricing_model)
 
 
 @contextmanager
