@@ -1,6 +1,7 @@
 """Collect evaluation attempts without coupling inference to persistence."""
 
 import json
+import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -13,6 +14,8 @@ from local_llm import LocalLLMProviderError, ProviderResponse
 from evaluation.exceptions import EvaluationProviderError, InvalidEvaluationResponse
 
 T = TypeVar("T")
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -74,10 +77,24 @@ def evaluate_attempt(
     attempt: dict[str, Any] = {
         "number": len(trace.attempts) + 1,
         "correctiveRetry": corrective,
-        "messages": [_message_usage(message) for message in messages],
+        "messages": [],
         "componentEstimateMethod": "utf8_bytes_divided_by_4",
     }
     trace.attempts.append(attempt)
+
+    prompt_token_estimate: int | None = None
+    try:
+        prompt_usage = [_message_usage(message) for message in messages]
+        attempt["messages"] = prompt_usage
+        prompt_token_estimate = sum(
+            message["estimatedTokens"] for message in prompt_usage
+        )
+    except Exception:
+        logger.exception(
+            "Could not estimate prompt token usage for evaluation attempt %s",
+            attempt["number"],
+        )
+
     started = perf_counter_ns()
     try:
         response = request(messages)
@@ -91,12 +108,19 @@ def evaluate_attempt(
 
     attempt["model"] = response.model
     attempt["provider"] = response.telemetry
-    attempt["response"] = _text_usage(response.content) if isinstance(response.content, str) else None
-    reported = response.telemetry.get("prompt_eval_count")
-    if reported is not None:
-        attempt["promptTokenEstimateDifference"] = reported - sum(
-            message["estimatedTokens"] for message in attempt["messages"]
+    attempt["response"] = None
+    try:
+        if isinstance(response.content, str):
+            attempt["response"] = _text_usage(response.content)
+    except Exception:
+        logger.exception(
+            "Could not estimate response token usage for evaluation attempt %s",
+            attempt["number"],
         )
+
+    reported = response.telemetry.get("prompt_eval_count")
+    if reported is not None and prompt_token_estimate is not None:
+        attempt["promptTokenEstimateDifference"] = reported - prompt_token_estimate
     try:
         parsed = parse(response.content)
     except InvalidEvaluationResponse as exc:
