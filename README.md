@@ -39,11 +39,9 @@ docker compose up --build
 On the first run, `ollama-init` downloads the model before the API starts. The
 download can take several minutes. Later runs reuse the model from the
 persistent `ollama_data` volume. The API communicates with Ollama at
-`http://ollama:11434` on the Compose network, and port 11434 is published for
-local diagnostics:
+`http://ollama:11434` on the Compose network. To inspect the installed models:
 
 ```bash
-curl http://localhost:11434/api/version
 docker compose exec ollama ollama list
 ```
 
