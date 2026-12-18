@@ -286,7 +286,13 @@ def test_final_evaluation_requires_all_question_judgments(flow, previous_state):
     response = flow.client.post(url(flow, 1), data=form(), files=FILES)
     assert response.status_code == 409
     assert response.json()["errorCode"] == "INTERVIEW_NOT_READY"
+    assert flow.question_provider.call_count == 1
     flow.summary_provider.assert_not_called()
+    metrics = flow.client.get(f"/interviews/{flow.interview['id']}/metrics").json()
+    assert len(metrics["answers"]) == 1
+    assert len(metrics["interviewSummaryEvaluations"]) == 1
+    assert metrics["interviewSummaryEvaluations"][0]["status"] == "input_failed"
+    assert metrics["totals"]["attempts"] == 1
     with flow.sessions() as session:
         assert session.scalar(select(func.count()).select_from(InterviewTurn)) == 1
         assert session.scalar(select(JudgmentInterview)) is None
