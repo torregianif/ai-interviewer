@@ -36,7 +36,7 @@ services:
       AUDIO_DIR: /data/audio
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
       WATCHFILES_FORCE_POLLING: "true"
-      EVALUATION_BASE_URL: ${EVALUATION_BASE_URL:-http://host.docker.internal:11434}
+      EVALUATION_BASE_URL: ${EVALUATION_BASE_URL:-http://ollama:11434}
       EVALUATION_MODEL: ${EVALUATION_MODEL:-qwen2.5:3b}
       EVALUATION_TEMPERATURE: ${EVALUATION_TEMPERATURE:-0.0}
       EVALUATION_NUM_CTX: ${EVALUATION_NUM_CTX:-4096}
@@ -44,8 +44,6 @@ services:
       SPEECH_WHISPER_MODEL: ${SPEECH_WHISPER_MODEL:-base}
       SPEECH_LANGUAGE:
       SPEECH_MODEL_DIR: /data/speech-models
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     volumes:
       - ./api:/app
       - ./modules:/modules
@@ -54,6 +52,8 @@ services:
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app --reload-dir /modules
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      ollama-init:
         condition: service_completed_successfully
 
   ui:
@@ -75,10 +75,25 @@ services:
 
   ollama:
     image: ollama/ollama:latest
-    profiles: ["ollama"]
     volumes:
       - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
     restart: unless-stopped
+
+  ollama-init:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    command: ["pull", "${EVALUATION_MODEL:-qwen2.5:3b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
 
 volumes:
   postgres_data:
