@@ -37,6 +37,36 @@
       }
     },
     "/interviews": {
+      "get": {
+        "tags": [
+          "interviews"
+        ],
+        "summary": "List Interviews",
+        "description": "List interviews for recruiter review, newest first.",
+        "operationId": "listInterviews",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "interviews"
@@ -86,7 +116,7 @@
             }
           },
           "422": {
-            "description": "Unprocessable Content",
+            "description": "Unprocessable Entity",
             "content": {
               "application/json": {
                 "schema": {
@@ -114,6 +144,70 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/interviews/{interviewId}": {
+      "get": {
+        "tags": [
+          "interviews"
+        ],
+        "summary": "Get Interview",
+        "description": "Return one interview with candidate, questions, turns, and latest judgments.",
+        "operationId": "getInterview",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interviewid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           }
         }
       }
@@ -187,7 +281,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           },
           "503": {
             "content": {
@@ -280,7 +374,7 @@
                 }
               }
             },
-            "description": "Content Too Large"
+            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -300,7 +394,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           },
           "500": {
             "content": {
@@ -373,7 +467,7 @@
                 }
               }
             },
-            "description": "Unprocessable Content"
+            "description": "Unprocessable Entity"
           },
           "500": {
             "content": {
@@ -447,7 +541,7 @@
             }
           },
           "422": {
-            "description": "Unprocessable Content",
+            "description": "Unprocessable Entity",
             "content": {
               "application/json": {
                 "schema": {
@@ -776,6 +870,72 @@
         ],
         "title": "HealthResponse"
       },
+      "InterviewDetailResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "candidateName": {
+            "type": "string",
+            "title": "Candidatename"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "roleName": {
+            "type": "string",
+            "title": "Rolename"
+          },
+          "interviewDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interviewdate"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterviewJudgmentItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewQuestionDetailItem"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "candidateName",
+          "email",
+          "roleName",
+          "interviewDate",
+          "status",
+          "evaluation",
+          "questions"
+        ],
+        "title": "InterviewDetailResponse"
+      },
       "InterviewEvaluationResult": {
         "properties": {
           "score": {
@@ -810,6 +970,152 @@
           "promptVersion"
         ],
         "title": "InterviewEvaluationResult"
+      },
+      "InterviewJudgmentItem": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "promptVersion": {
+            "type": "string",
+            "title": "Promptversion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "summary",
+          "model",
+          "promptVersion"
+        ],
+        "title": "InterviewJudgmentItem"
+      },
+      "InterviewListItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "candidateName": {
+            "type": "string",
+            "title": "Candidatename"
+          },
+          "roleName": {
+            "type": "string",
+            "title": "Rolename"
+          },
+          "interviewDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interviewdate"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "candidateName",
+          "roleName",
+          "interviewDate",
+          "status",
+          "evaluation"
+        ],
+        "title": "InterviewListItem"
+      },
+      "InterviewListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewListItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "InterviewListResponse"
+      },
+      "InterviewQuestionDetailItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "audioUrl": {
+            "type": "string",
+            "title": "Audiourl"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionJudgmentItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewTurnItem"
+            },
+            "type": "array",
+            "title": "Turns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "text",
+          "audioUrl",
+          "evaluation",
+          "turns"
+        ],
+        "title": "InterviewQuestionDetailItem"
       },
       "InterviewQuestionItem": {
         "properties": {
@@ -895,6 +1201,59 @@
           "evaluation"
         ],
         "title": "InterviewResultsResponse"
+      },
+      "InterviewTurnItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "speaker": {
+            "type": "string",
+            "title": "Speaker"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "transcript": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript"
+          },
+          "audioUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiourl"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sequence",
+          "speaker",
+          "kind",
+          "transcript",
+          "audioUrl"
+        ],
+        "title": "InterviewTurnItem"
       },
       "MetricsResponse": {
         "properties": {
@@ -987,6 +1346,24 @@
           "promptVersion"
         ],
         "title": "QuestionEvaluationResult"
+      },
+      "QuestionJudgmentItem": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "summary"
+        ],
+        "title": "QuestionJudgmentItem"
       },
       "QuestionResult": {
         "properties": {
