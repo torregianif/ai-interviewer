@@ -141,6 +141,12 @@ The complete evaluated flow currently covers predefined roles only. Custom roles
 
 See [Run the backend interview flow](api/README.md) for Ollama setup, API requests, and retry behavior.
 
+## Interview list and detail
+
+`GET /interviews` returns `{ "items": [...] }` with `candidateName`, `roleName`, `interviewDate` (`startedAt`), `status`, and the latest interview `evaluation` score, or `null` if the interview is not judged yet. Newest interviews come first.
+
+`GET /interviews/{interviewId}` returns the candidate, role, date, status, latest interview judgment, and each question with its turns and latest question judgment. Unknown interviews return `404`.
+
 ## Metrics
 
 `GET /metrics` returns latency, cost, and the latest accuracy run. Accuracy is the evaluation module's agreement with its labeled answer set. The stub reports 12 of 15.

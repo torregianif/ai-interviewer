@@ -8,6 +8,8 @@ from fastapi import Depends
 from app.errors import APIError
 from app.repositories.interviews import (
     CreatedInterview,
+    InterviewDetailRecord,
+    InterviewListRecord,
     InterviewRepository,
     NewInterview,
     NewQuestion,
@@ -111,6 +113,20 @@ class InterviewService:
                 questions=prepared.questions,
             )
         )
+
+    def list_interviews(self) -> list[InterviewListRecord]:
+        return self._interviews.list_interviews()
+
+    def get_interview(self, interview_id: uuid.UUID) -> InterviewDetailRecord:
+        interview = self._interviews.get_interview(interview_id)
+        if interview is None:
+            raise APIError(
+                status_code=404,
+                detail="Interview not found.",
+                error_code="INTERVIEW_NOT_FOUND",
+                retryable=False,
+            )
+        return interview
 
     def _prepare_predefined(
         self, role: PredefinedRoleInput, question_limit: int
