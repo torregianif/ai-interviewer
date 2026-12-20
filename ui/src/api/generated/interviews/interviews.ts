@@ -106,6 +106,112 @@ export const useCreateInterview = <TError = ErrorType<ErrorResponse>,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Play Audio
+ */
+export const playInterviewerAudio = (
+    interviewId: string,
+    kind: 'questions' | 'turns' | 'question-summaries' | 'interview-summaries',
+    itemId: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<unknown>(
+      {url: `/interviews/${interviewId}/audio/${kind}/${itemId}`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getPlayInterviewerAudioQueryKey = (interviewId?: string,
+    kind?: 'questions' | 'turns' | 'question-summaries' | 'interview-summaries',
+    itemId?: string,) => {
+    return [
+    `/interviews/${interviewId}/audio/${kind}/${itemId}`
+    ] as const;
+    }
+
+    
+export const getPlayInterviewerAudioQueryOptions = <TData = Awaited<ReturnType<typeof playInterviewerAudio>>, TError = ErrorType<ErrorResponse>>(interviewId: string,
+    kind: 'questions' | 'turns' | 'question-summaries' | 'interview-summaries',
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof playInterviewerAudio>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPlayInterviewerAudioQueryKey(interviewId,kind,itemId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof playInterviewerAudio>>> = ({ signal }) => playInterviewerAudio(interviewId,kind,itemId, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(interviewId && kind && itemId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof playInterviewerAudio>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PlayInterviewerAudioQueryResult = NonNullable<Awaited<ReturnType<typeof playInterviewerAudio>>>
+export type PlayInterviewerAudioQueryError = ErrorType<ErrorResponse>
+
+
+export function usePlayInterviewerAudio<TData = Awaited<ReturnType<typeof playInterviewerAudio>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    kind: 'questions' | 'turns' | 'question-summaries' | 'interview-summaries',
+    itemId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof playInterviewerAudio>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof playInterviewerAudio>>,
+          TError,
+          Awaited<ReturnType<typeof playInterviewerAudio>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePlayInterviewerAudio<TData = Awaited<ReturnType<typeof playInterviewerAudio>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    kind: 'questions' | 'turns' | 'question-summaries' | 'interview-summaries',
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof playInterviewerAudio>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof playInterviewerAudio>>,
+          TError,
+          Awaited<ReturnType<typeof playInterviewerAudio>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePlayInterviewerAudio<TData = Awaited<ReturnType<typeof playInterviewerAudio>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    kind: 'questions' | 'turns' | 'question-summaries' | 'interview-summaries',
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof playInterviewerAudio>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Play Audio
+ */
+
+export function usePlayInterviewerAudio<TData = Awaited<ReturnType<typeof playInterviewerAudio>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    kind: 'questions' | 'turns' | 'question-summaries' | 'interview-summaries',
+    itemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof playInterviewerAudio>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPlayInterviewerAudioQueryOptions(interviewId,kind,itemId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Submit Answer
  */
 export const submitInterviewAnswer = (

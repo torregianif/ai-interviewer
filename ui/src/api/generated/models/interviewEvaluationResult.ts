@@ -11,6 +11,7 @@ export interface InterviewEvaluationResult {
    * @maximum 100
    */
   score: number;
+  summaryAudioUrl: string;
   summary: string;
   model: string;
   promptVersion: string;

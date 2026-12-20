@@ -6,6 +6,7 @@
  */
 
 export interface InterviewQuestionItem {
+  audioUrl: string;
   id: string;
   position: number;
   text: string;

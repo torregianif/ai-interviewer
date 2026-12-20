@@ -127,8 +127,8 @@ describe("StartInterviewPage", () => {
       answerTimeSeconds: 60,
       maxFollowUps: 1,
       questions: [
-        { id: "q2", position: 2, text: "How do you test a repair?" },
-        { id: "q1", position: 1, text: "Tell me about a leak you fixed." },
+        { id: "q2", audioUrl: "/interviews/interview-1/audio/questions/q2", position: 2, text: "How do you test a repair?" },
+        { id: "q1", audioUrl: "/interviews/interview-1/audio/questions/q1", position: 1, text: "Tell me about a leak you fixed." },
       ],
     });
 

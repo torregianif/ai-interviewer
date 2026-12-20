@@ -181,7 +181,7 @@ def test_create_interview_with_predefined_role_uses_bank_questions() -> None:
     ]
     assert [q["position"] for q in payload["questions"]] == [1, 2, 3]
     for question in payload["questions"]:
-        assert set(question) == {"id", "position", "text"}
+        assert set(question) == {"id", "position", "text", "audioUrl"}
 
     assert repository.bank_requests == [(ROLE_ID, 3)]
     [created] = repository.created
@@ -467,7 +467,7 @@ def test_create_interview_registered_in_openapi() -> None:
         "questions",
     }
     question_schema = schema["components"]["schemas"]["InterviewQuestionItem"]
-    assert set(question_schema["properties"]) == {"id", "position", "text"}
+    assert set(question_schema["properties"]) == {"id", "position", "text", "audioUrl"}
 
 
 # --- Integration Tests (FastAPI -> service -> SQLAlchemy repositories -> DB) ---
@@ -742,12 +742,12 @@ def test_submit_answer_advances_once_and_replays(sqlite_session_factory, tmp_pat
     assert post(first, answerType="follow_up_answer").status_code == 409
     response = post(first)
     assert response.status_code == 201
-    assert response.json()["nextAction"] == {"action": "next-question", "question": second["text"]}
+    assert response.json()["nextAction"] == {"audioUrl": f"/interviews/{interview['id']}/audio/turns/{response.json()['turnId']}", "action": "next-question", "question": second["text"]}
     assert post(first, clientTurnId=str(uuid4())).status_code == 409
     assert post(first, endedBy="button").status_code == 409
     assert post(second).status_code == 409
     assert post(second, endedBy="button", clientTurnId=str(uuid4())).json()["nextAction"] == {
-        "action": "end", "question": None,
+        "audioUrl": None, "action": "end", "question": None,
     }
     assert post(first).json() == response.json()
     assert len(list(tmp_path.iterdir())) == 2
