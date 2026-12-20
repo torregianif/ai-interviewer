@@ -6,7 +6,7 @@ const noop = () => undefined;
 
 const steps = [
   "One question at a time.",
-  "Recording starts a few seconds later.",
+  "The interviewer asks each question out loud. Recording starts after the question.",
   "Press Done, or the time limit ends the answer.",
   "You get one take, up to 60 seconds.",
 ];

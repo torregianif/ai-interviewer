@@ -7,12 +7,19 @@ import {
   BodySubmitInterviewAnswerEndedBy,
 } from "../api/generated/models";
 import { InterviewPage } from "./InterviewPage";
+import { clearInterviewerAudioCache } from "./fetch-interviewer-audio";
 import type { InterviewQuestion } from "./types";
 
 const control = vi.hoisted(() => ({
   fail: false,
   throwStop: false,
   report: null as ((message: string) => void) | null,
+}));
+
+const speech = vi.hoisted(() => ({
+  fail: false,
+  block: false,
+  pendingEnd: null as (() => void) | null,
 }));
 
 const submit = vi.hoisted(() => ({
@@ -22,7 +29,10 @@ const submit = vi.hoisted(() => ({
     data: { endedBy: string; clientTurnId: string; answerType: string; audio: Blob };
   }>,
   pending: null as null | {
-    resolve: (value: { turnId: string; nextAction: { action: string; question: string | null } }) => void;
+    resolve: (value: {
+      turnId: string;
+      nextAction: { action: string; question: string | null; audioUrl?: string | null };
+    }) => void;
     reject: (reason: unknown) => void;
   },
 }));
@@ -58,6 +68,47 @@ vi.mock("./use-answer-recorder", async () => {
   };
 });
 
+vi.mock("./components/TalkingHeadAvatar", async () => {
+  const { useEffect } = await import("react");
+  return {
+    TalkingHeadAvatar: ({
+      wav,
+      playToken,
+      onPlaying,
+      onEnded,
+      onBlocked,
+      onPlayError,
+      onFailed,
+    }: {
+      wav: ArrayBuffer | null;
+      playToken: number;
+      onPlaying: () => void;
+      onEnded: () => void;
+      onBlocked: () => void;
+      onPlayError: () => void;
+      onFailed: () => void;
+    }) => {
+      useEffect(() => {
+        onFailed();
+      }, [onFailed]);
+      useEffect(() => {
+        if (!wav || playToken === 0) return;
+        if (speech.fail) {
+          onPlayError();
+          return;
+        }
+        if (speech.block) {
+          onBlocked();
+          return;
+        }
+        onPlaying();
+        speech.pendingEnd = onEnded;
+      }, [onBlocked, onEnded, onPlayError, onPlaying, playToken, wav]);
+      return <div data-testid="talking-head" />;
+    },
+  };
+});
+
 const resultsQuery = vi.hoisted(() => ({
   data: undefined as
     | {
@@ -88,8 +139,8 @@ vi.mock("../api/generated/interviews/interviews", () => ({
 }));
 
 const questions: InterviewQuestion[] = [
-  { id: "second", position: 2, text: "Second question" },
-  { id: "first", position: 1, text: "First question" },
+  { id: "second", position: 2, text: "Second question", audioUrl: "/interviews/interview-1/audio/questions/second" },
+  { id: "first", position: 1, text: "First question", audioUrl: "/interviews/interview-1/audio/questions/first" },
 ];
 
 function renderInterview(answerTimeSeconds = 60) {
@@ -101,6 +152,20 @@ function renderInterview(answerTimeSeconds = 60) {
 async function admit() {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Start interview" }));
+  });
+}
+
+async function finishSpeech() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  await act(async () => {
+    speech.pendingEnd?.();
+    speech.pendingEnd = null;
+    await Promise.resolve();
+    await Promise.resolve();
   });
 }
 
@@ -120,9 +185,13 @@ async function pressDone() {
   });
 }
 
-async function settle(action: (typeof Action)[keyof typeof Action], question: string | null = null) {
+async function settle(
+  action: (typeof Action)[keyof typeof Action],
+  question: string | null = null,
+  audioUrl: string | null = null,
+) {
   await act(async () => {
-    submit.pending?.resolve({ turnId: "turn-1", nextAction: { action, question } });
+    submit.pending?.resolve({ turnId: "turn-1", nextAction: { action, question, audioUrl } });
     await Promise.resolve();
   });
 }
@@ -144,6 +213,17 @@ beforeEach(() => {
   resultsQuery.data = undefined;
   resultsQuery.isPending = false;
   resultsQuery.isError = false;
+  speech.fail = false;
+  speech.block = false;
+  speech.pendingEnd = null;
+  clearInterviewerAudioCache();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(8),
+    })),
+  );
 });
 
 afterEach(() => {
@@ -151,6 +231,7 @@ afterEach(() => {
   control.fail = false;
   control.throwStop = false;
   control.report = null;
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -162,17 +243,17 @@ describe("InterviewPage", () => {
     expect(screen.queryByRole("heading", { name: "First question" })).toBeNull();
 
     await admit();
+    await finishSpeech();
 
     expect(screen.getByRole("heading", { name: "First question" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Second question" })).toBeNull();
-    expect(screen.getByText("Recording starts in 3")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
   });
 
-  it("starts recording after the beat and moves on only after the answer is accepted", async () => {
+  it("starts recording after the question is spoken and moves on only after the answer is accepted", async () => {
     renderInterview(2);
     await admit();
-    await elapse(3000);
+    await finishSpeech();
 
     expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
     expect(screen.getByText("0:02")).toBeTruthy();
@@ -189,17 +270,18 @@ describe("InterviewPage", () => {
     expect(submit.calls[0]?.data.answerType).toBe(BodySubmitInterviewAnswerAnswerType.normal);
     expect(submit.calls[0]?.data.audio).toBeInstanceOf(Blob);
 
-    await settle(Action["next-question"]);
+    await settle(Action["next-question"], "Second question", "/interviews/interview-1/audio/turns/turn-1");
+    await finishSpeech();
 
     expect(screen.getByRole("heading", { name: "Second question" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "First question" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
   });
 
   it("stays on the question while the answer request is pending", async () => {
     renderInterview();
     await admit();
-    await elapse(3000);
+    await finishSpeech();
     await pressDone();
 
     expect(screen.getByRole("heading", { name: "First question" })).toBeTruthy();
@@ -211,10 +293,10 @@ describe("InterviewPage", () => {
   it("ends the interview when the answer response says to end", async () => {
     renderInterview();
     await admit();
-    await elapse(3000);
+    await finishSpeech();
     await pressDone();
     await settle(Action["next-question"]);
-    await elapse(3000);
+    await finishSpeech();
     await pressDone();
     await settle(Action.end);
 
@@ -238,7 +320,7 @@ describe("InterviewPage", () => {
     };
     renderInterview();
     await admit();
-    await elapse(3000);
+    await finishSpeech();
     await pressDone();
     await settle(Action.end);
 
@@ -253,7 +335,7 @@ describe("InterviewPage", () => {
   it("retries a failed answer with the same client turn id", async () => {
     renderInterview();
     await admit();
-    await elapse(3000);
+    await finishSpeech();
     await pressDone();
     const clientTurnId = submit.calls[0]?.data.clientTurnId;
 
@@ -278,6 +360,7 @@ describe("InterviewPage", () => {
     expect(submit.calls[1]?.data.answerType).toBe(BodySubmitInterviewAnswerAnswerType.normal);
 
     await settle(Action["next-question"]);
+    await finishSpeech();
 
     expect(screen.getByRole("heading", { name: "Second question" })).toBeTruthy();
   });
@@ -285,7 +368,7 @@ describe("InterviewPage", () => {
   it("records a fresh take for the same question after silence", async () => {
     renderInterview();
     await admit();
-    await elapse(3000);
+    await finishSpeech();
     await pressDone();
     const first = submit.calls[0];
     const error = apiError("Record again.", false);
@@ -295,7 +378,7 @@ describe("InterviewPage", () => {
     await act(async () => { submit.pending?.reject(error); });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(submit.calls).toHaveLength(1);
-    await elapse(3000);
+    await finishSpeech();
     await pressDone();
     expect(submit.calls[1]?.questionId).toBe(first?.questionId);
     expect(submit.calls[1]?.data.clientTurnId).not.toBe(first?.data.clientTurnId);
@@ -305,7 +388,7 @@ describe("InterviewPage", () => {
   it("stays on the question without a retry when the answer cannot be sent again", async () => {
     renderInterview();
     await admit();
-    await elapse(3000);
+    await finishSpeech();
     await pressDone();
 
     await act(async () => {
@@ -322,7 +405,7 @@ describe("InterviewPage", () => {
   it("stays on the question when the response is a follow-up", async () => {
     renderInterview();
     await admit();
-    await elapse(3000);
+    await finishSpeech();
     await pressDone();
     await settle(Action.followup, "Tell me more");
 
@@ -336,7 +419,7 @@ describe("InterviewPage", () => {
     control.throwStop = true;
     renderInterview();
     await admit();
-    await elapse(3000);
+    await finishSpeech();
     await pressDone();
 
     expect(screen.getByRole("heading", { name: "First question" })).toBeTruthy();
@@ -362,7 +445,7 @@ describe("InterviewPage", () => {
     renderInterview();
     await admit();
     control.fail = true;
-    await elapse(3000);
+    await finishSpeech();
 
     expect(screen.getByRole("heading", { name: "First question" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
@@ -379,7 +462,7 @@ describe("InterviewPage", () => {
   it("stays on the question when recording stops unexpectedly", async () => {
     renderInterview();
     await admit();
-    await elapse(3000);
+    await finishSpeech();
 
     expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
     act(() => control.report?.("The recording stopped. Try again."));

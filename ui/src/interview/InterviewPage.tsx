@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { BodySubmitInterviewAnswerEndedBy } from "../api/generated/models";
 import { AnswerControls } from "./components/AnswerControls";
 import { CandidateTile } from "./components/CandidateTile";
@@ -6,10 +6,7 @@ import { InterviewBriefing } from "./components/InterviewBriefing";
 import { InterviewResults } from "./components/InterviewResults";
 import { InterviewerStage } from "./components/InterviewerStage";
 import type { InterviewQuestion } from "./types";
-import { useAnswerRecorder } from "./use-answer-recorder";
-import { READ_BEAT_SECONDS, useAnswerTimer } from "./use-answer-timer";
-import { useAnswerUpload } from "./use-answer-upload";
-import { useInterviewTurn } from "./use-interview-turn";
+import { useInterviewSession } from "./use-interview-session";
 
 interface InterviewPageProps {
   interviewId: string;
@@ -24,48 +21,9 @@ export const InterviewPage = memo(function InterviewPage({
 }: InterviewPageProps) {
   const [admitted, setAdmitted] = useState(false);
   const [arming, setArming] = useState(false);
-  const turn = useInterviewTurn(questions);
-  const recorder = useAnswerRecorder();
-  const upload = useAnswerUpload(interviewId, turn, recorder.stop);
-  const { phase, current, turnNumber, total, begin, halt } = turn;
-  const { error, stream, enable, start } = recorder;
-  const phaseRef = useRef(phase);
-  const errorRef = useRef(error);
-  const beginLock = useRef(false);
-  phaseRef.current = phase;
-  errorRef.current = error;
-
-  const beginRecording = useCallback(async () => {
-    if (beginLock.current || phaseRef.current !== "reading") return;
-    beginLock.current = true;
-    try {
-      const started = await start();
-      if (started && phaseRef.current === "reading") begin();
-    } finally {
-      beginLock.current = false;
-    }
-  }, [begin, start]);
-
-  useEffect(() => {
-    if (phase === "recording" && error) halt();
-  }, [error, halt, phase]);
-
-  const onElapsed = useCallback(() => {
-    if (phaseRef.current === "reading") {
-      void beginRecording();
-      return;
-    }
-    if (phaseRef.current === "recording" && !errorRef.current) {
-      void upload.finish(BodySubmitInterviewAnswerEndedBy.timer);
-    }
-  }, [beginRecording, upload.finish]);
-
-  const live = admitted && error === null && (phase === "reading" || phase === "recording");
-  const remaining = useAnswerTimer(
-    phase === "recording" ? answerTimeSeconds : READ_BEAT_SECONDS,
-    live,
-    onElapsed,
-  );
+  const session = useInterviewSession(interviewId, questions, answerTimeSeconds, admitted);
+  const { phase, current, turnNumber, total, recorder, upload, speech, playToken, remaining } = session;
+  const { error, stream, enable } = recorder;
 
   const onStart = useCallback(async () => {
     if (arming) return;
@@ -96,11 +54,27 @@ export const InterviewPage = memo(function InterviewPage({
   }
 
   const waitingOnAnswer = phase === "submit-error";
+  const speechError = speech.status === "error" ? speech.error : null;
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 py-4 text-ink sm:px-6">
       <div className="relative flex flex-1 flex-col">
-        <InterviewerStage question={current} turnNumber={turnNumber} total={total} />
+        <InterviewerStage
+          question={current}
+          turnNumber={turnNumber}
+          total={total}
+          speechStatus={speech.status}
+          recording={phase === "recording"}
+          wav={speech.wav}
+          playId={speech.playId}
+          playToken={playToken}
+          onAvatarReady={() => undefined}
+          onAvatarFailed={() => undefined}
+          onPlaying={speech.markPlaying}
+          onEnded={session.onSpeechEnded}
+          onBlocked={speech.markBlocked}
+          onPlayError={speech.markError}
+        />
         <div className="absolute top-4 right-4 z-10">
           <CandidateTile recording={phase === "recording"} />
         </div>
@@ -108,18 +82,26 @@ export const InterviewPage = memo(function InterviewPage({
       <AnswerControls
         phase={phase}
         remainingSeconds={remaining}
-        error={waitingOnAnswer ? upload.error : error}
+        error={waitingOnAnswer ? upload.error : (speechError ?? error)}
         stream={stream}
-        retryable={upload.retryable}
+        retryable={upload.retryable || speech.status === "error"}
+        speechStatus={speech.status}
         onDone={() => {
           void upload.finish(BodySubmitInterviewAnswerEndedBy.button);
+        }}
+        onPlayQuestion={() => {
+          speech.retry();
         }}
         onRetry={() => {
           if (waitingOnAnswer) {
             void upload.retry();
             return;
           }
-          void beginRecording();
+          if (speech.status === "error") {
+            speech.retry();
+            return;
+          }
+          void session.beginRecording();
         }}
       />
     </main>

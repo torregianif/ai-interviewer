@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-export const READ_BEAT_SECONDS = 3;
-
 export function useAnswerTimer(seconds: number, active: boolean, onElapsed: () => void) {
   const [remaining, setRemaining] = useState(seconds);
   const [duration, setDuration] = useState(seconds);

@@ -22,7 +22,10 @@ export const InterviewBriefing = memo(function InterviewBriefing({
   const secondsLabel = answerTimeSeconds === 1 ? "second" : "seconds";
   const steps: Step[] = [
     { icon: <QuestionIcon />, text: "One question at a time." },
-    { icon: <MicrophoneIcon />, text: "Recording starts a few seconds later." },
+    {
+      icon: <MicrophoneIcon />,
+      text: "The interviewer asks each question out loud. Recording starts after the question.",
+    },
     { icon: <DoneIcon />, text: "Press Done, or the time limit ends the answer." },
     {
       icon: <ClockIcon />,
