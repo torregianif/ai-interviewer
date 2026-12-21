@@ -4,27 +4,19 @@ Use a predefined role to test audio upload, transcription, question evaluation, 
 
 ## Start the services
 
-Ollama can run either on the host machine or as an optional Docker
-Compose service. Both configurations use the same evaluation model.
-
-For setup instructions, see [Ollama Setup](../README.md#ollama-setup).
-
-The commands below use the default host-based Ollama configuration.
-
-Install Ollama on the host and start it so the API container can reach it. If Ollama is already running, configure that service to accept connections from the container instead of starting a second instance.
+Compose starts Ollama, downloads the configured model if it is not already in
+the persistent model volume, applies the database migrations, and seeds the
+question bank before starting the API:
 
 ```bash
-OLLAMA_HOST=0.0.0.0:11434 ollama serve
-```
-
-In a second terminal, download the model and start the application from the repository root:
-
-```bash
-ollama pull qwen2.5:3b
 docker compose up --build
 ```
 
-Compose applies the existing migrations and seeds the question bank. It connects the API to Ollama at `http://host.docker.internal:11434`. Override `EVALUATION_BASE_URL` and `EVALUATION_MODEL` if the service or model differs. The API also receives `EVALUATION_TEMPERATURE`, `EVALUATION_NUM_CTX`, and `EVALUATION_NUM_PREDICT`.
+The first run may take several minutes while `qwen2.5:3b` downloads. Compose
+connects the API to Ollama at `http://ollama:11434`. Override
+`EVALUATION_BASE_URL` and `EVALUATION_MODEL` if the service or model differs.
+The API also receives `EVALUATION_TEMPERATURE`, `EVALUATION_NUM_CTX`, and
+`EVALUATION_NUM_PREDICT`.
 
 Whisper runs on CPU using the `base` model by default. The first answer downloads its model; the `speech_models` Docker volume preserves that cache. Set `SPEECH_WHISPER_MODEL` to choose another model. Export `SPEECH_LANGUAGE=es` or `SPEECH_LANGUAGE=en` before starting Compose to select a language, or leave it unset for automatic detection.
 
