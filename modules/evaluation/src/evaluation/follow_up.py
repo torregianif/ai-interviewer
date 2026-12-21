@@ -10,6 +10,7 @@ from evaluation.follow_up_prompts import (
 )
 from evaluation.follow_up_response import parse_follow_up_response
 from evaluation.ollama_provider import request_follow_up_question
+from evaluation.telemetry import evaluate_attempt
 from evaluation.service import QuestionJudgment, evaluate_question
 
 
@@ -61,6 +62,17 @@ def evaluate_for_follow_up(
         answers=[answer],
     )
 
+    return decide_follow_up(question, rubric, answer, initial_judgment, remaining_follow_ups)
+
+
+def decide_follow_up(
+    question: str,
+    rubric: str,
+    answer: str,
+    initial_judgment: QuestionJudgment,
+    remaining_follow_ups: int,
+) -> FollowUpDecision:
+    """Decide on a follow-up using the judgment already computed for this turn."""
     # POC eligibility policy: score 1 with available follow-up capacity.
     if not should_follow_up(initial_judgment, remaining_follow_ups):
         return FollowUpDecision(
@@ -75,10 +87,10 @@ def evaluate_for_follow_up(
         initial_summary=initial_judgment.summary,
     )
 
-    response = request_follow_up_question(messages)
-
     try:
-        follow_up_question = parse_follow_up_response(response.content)
+        response, follow_up_question = evaluate_attempt(
+            request_follow_up_question, parse_follow_up_response, messages, FOLLOW_UP_PROMPT_VERSION,
+        )
 
     except InvalidEvaluationResponse:
         # Retry once when the model violates the output contract.
@@ -98,8 +110,10 @@ def evaluate_for_follow_up(
             *messages[1:],
         ]
 
-        response = request_follow_up_question(retry_messages)
-        follow_up_question = parse_follow_up_response(response.content)
+        response, follow_up_question = evaluate_attempt(
+            request_follow_up_question, parse_follow_up_response, retry_messages,
+            FOLLOW_UP_PROMPT_VERSION, corrective=True,
+        )
 
     if follow_up_question is None:
         return FollowUpDecision(

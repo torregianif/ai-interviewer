@@ -1,40 +1,22 @@
-from dataclasses import dataclass
-from typing import BinaryIO, Protocol
+from evaluation import QuestionJudgment
+from evaluation.follow_up import decide_follow_up
 
 
-@dataclass(frozen=True)
-class PreviousTurn:
-    speaker: str
-    kind: str
-    transcript: str | None
-    audio_url: str | None
-
-
-class FollowUpGenerator(Protocol):
+class FollowUpGenerator:
     def generate(
         self,
         question: str,
         rubric: str | None,
-        previous_turns: list[PreviousTurn],
-        audio: BinaryIO,
+        answers: list[str],
+        judgment: QuestionJudgment | None,
+        remaining: int,
     ) -> str | None:
-        """Return a follow-up, or None when the answer needs no further questions."""
-        ...
-
-
-class PendingFollowUpGenerator:
-    def generate(
-        self,
-        question: str,
-        rubric: str | None,
-        previous_turns: list[PreviousTurn],
-        audio: BinaryIO,
-    ) -> str | None:
-        # TODO(questions module): decide whether a follow-up is useful.
-        # Bank answers are transcribed by the answer flow; automatic follow-ups
-        # stay disabled until a real generator is available.
-        return None
+        if judgment is None or rubric is None:
+            return None
+        return decide_follow_up(
+            question, rubric, "\n\n".join(answers), judgment, remaining,
+        ).follow_up_question
 
 
 def get_follow_up_generator() -> FollowUpGenerator:
-    return PendingFollowUpGenerator()
+    return FollowUpGenerator()

@@ -43,6 +43,9 @@ def flow(sqlite_session_factory, tmp_path, monkeypatch):
     monkeypatch.setattr(answer_processing.speech, "transcribe", transcribe)
     monkeypatch.setattr(evaluation_service, "request_question_judgment", question_provider)
     monkeypatch.setattr(evaluation_service, "request_interview_summary", summary_provider)
+    monkeypatch.setattr("evaluation.follow_up.request_follow_up_question", Mock(
+        return_value=ProviderResponse(content='{"follow_up_question": ""}', model="follow-up-model"),
+    ))
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     response = client.post("/interviews", json=PREDEFINED_BODY)
     assert response.status_code == 201
@@ -491,3 +494,53 @@ def test_play_question_audio(flow, monkeypatch):
         assert response.content == b"cached wav"
     assert synth.call_count == 2
     synth.assert_called_with(question["text"])
+
+def test_partial_answer_triggers_follow_up_then_scores_both_answers(flow, monkeypatch):
+    question = "What did you measure?"
+    provider = Mock(return_value=ProviderResponse(
+        content=json.dumps({"follow_up_question": question}), model="follow-up-model",
+    ))
+    monkeypatch.setattr("evaluation.follow_up.request_follow_up_question", provider)
+    flow.question_provider.return_value = ProviderResponse(
+        content='{"score": 1, "summary": "Partial evidence."}', model="question-model",
+    )
+    data = form()
+    response = flow.client.post(url(flow, 0), data=data, files=FILES)
+    assert response.status_code == 201
+    assert response.json()["nextAction"]["question"] == question
+    assert response.json()["nextAction"]["action"] == "followup"
+    assert flow.client.post(url(flow, 0), data=data, files=FILES).json() == response.json()
+    assert results(flow)["questions"][0]["evaluation"] is None
+    flow.transcribe.return_value = "I measured latency."
+    flow.question_provider.return_value = ProviderResponse(
+        content='{"score": 2, "summary": "Complete evidence."}', model="question-model",
+    )
+    response = flow.client.post(url(flow, 0), data={**form(), "answerType": "follow_up_answer"}, files=FILES)
+    assert response.json()["nextAction"]["action"] == "next-question"
+    item = results(flow)["questions"][0]
+    assert item["evaluation"]["score"] == 2
+    assert [a["transcript"] for a in item["answers"]] == ["Candidate answer.", "I measured latency."]
+    provider.assert_called_once()
+    assert flow.question_provider.call_count == 2
+
+
+def test_follow_up_provider_failure_is_measured_and_retryable(flow, monkeypatch):
+    flow.question_provider.return_value = ProviderResponse(
+        content='{"score": 1, "summary": "Partial evidence."}', model="question-model",
+    )
+    provider = Mock(side_effect=EvaluationProviderError("Unavailable"))
+    monkeypatch.setattr("evaluation.follow_up.request_follow_up_question", provider)
+    data = form()
+    response = flow.client.post(url(flow, 0), data=data, files=FILES)
+    assert response.status_code == 503
+    assert response.json()["errorCode"] == "FOLLOW_UP_GENERATION_FAILED"
+    metrics = flow.client.get(f"/interviews/{flow.interview['id']}/metrics").json()
+    run, = metrics["answers"][0]["evaluations"]
+    assert run["status"] == "provider_failed"
+    assert run["totals"]["attempts"] == 2
+    assert run["turnId"] is None
+    provider.side_effect = None
+    provider.return_value = ProviderResponse(content='{"follow_up_question": ""}', model="follow-up-model")
+    retry = flow.client.post(url(flow, 0), data=data, files=FILES)
+    assert retry.status_code == 201
+    assert retry.json()["nextAction"]["action"] == "next-question"
