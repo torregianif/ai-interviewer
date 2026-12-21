@@ -147,7 +147,7 @@ def submit_answer(
     filename = f"{interviewId}-{clientTurnId}-{digest}{extension}"
     path = directory / filename
     save_recording(path, audio)
-    evaluate_answers = interview.source == "bank" and interview.evaluation_enabled
+    evaluate_answers = interview.evaluation_enabled
     previous_judgments = []
     summary_prior_turn_ids = []
     readiness_error = None

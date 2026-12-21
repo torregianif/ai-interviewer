@@ -17,6 +17,7 @@ from speech import SpeechProviderError
 
 from app.models import AppSettings, BankQuestion, Interview, InterviewQuestion, InterviewTurn, JudgmentInterview, JudgmentQuestion
 from app.services import answer_processing
+from app.services.question_generation import GeneratedQuestion
 from test_interviews import (
     CUSTOM_BODY, PREDEFINED_BODY, ROLE_ID, FakeQuestionGenerator,
     db_client, sqlite_session_factory,
@@ -43,7 +44,13 @@ def flow(sqlite_session_factory, tmp_path, monkeypatch):
     monkeypatch.setattr(answer_processing.speech, "transcribe", transcribe)
     monkeypatch.setattr(evaluation_service, "request_question_judgment", question_provider)
     monkeypatch.setattr(evaluation_service, "request_interview_summary", summary_provider)
-    client = db_client(sqlite_session_factory, FakeQuestionGenerator())
+    client = db_client(
+        sqlite_session_factory,
+        FakeQuestionGenerator([
+            GeneratedQuestion(text=f"Custom Question {i}", rubric=f"Custom Rubric {i}")
+            for i in (1, 2)
+        ]),
+    )
     response = client.post("/interviews", json=PREDEFINED_BODY)
     assert response.status_code == 201
     return SimpleNamespace(
@@ -374,21 +381,56 @@ def test_unknown_and_out_of_order_questions_do_not_invoke_modules(flow):
     flow.summary_provider.assert_not_called()
 
 
-def test_custom_interviews_keep_the_existing_audio_only_flow(flow):
+def test_custom_interviews_are_transcribed_and_evaluated(flow):
     custom = flow.client.post("/interviews", json=CUSTOM_BODY).json()
-    for question in custom["questions"]:
+    for index, question in enumerate(custom["questions"]):
         response = flow.client.post(
             f"/interviews/{custom['id']}/questions/{question['id']}/answer", data=form(), files=FILES,
         )
         assert response.status_code == 201
+        expected_action = "next-question" if index == 0 else "end"
+        assert response.json()["nextAction"]["action"] == expected_action
+
     payload = flow.client.get(f"/interviews/{custom['id']}/results").json()
     assert payload["source"] == "generated"
     assert payload["status"] == "completed"
-    assert payload["evaluation"] is None
-    assert all(q["evaluation"] is None for q in payload["questions"])
+    assert payload["evaluation"]["score"] == 100
+    assert payload["evaluation"]["summary"] == "Overall assessment."
+    assert payload["evaluation"]["model"] == "summary-model"
+    assert payload["evaluation"]["promptVersion"] == INTERVIEW_SUMMARY_PROMPT_VERSION
+    assert payload["evaluation"]["summaryAudioUrl"].startswith(
+        f"/interviews/{custom['id']}/audio/interview-summaries/"
+    )
+    assert len(payload["questions"]) == 2
+    for question in payload["questions"]:
+        assert question["answers"][0]["transcript"] == "Candidate answer."
+        assert question["evaluation"]["score"] == 2
+        assert question["evaluation"]["summary"] == "Meets the rubric."
+        assert question["evaluation"]["model"] == "question-model"
+        assert question["evaluation"]["promptVersion"] == QUESTION_PROMPT_VERSION
+        assert question["evaluation"]["summaryAudioUrl"].startswith(
+            f"/interviews/{custom['id']}/audio/question-summaries/"
+        )
+    assert flow.transcribe.call_count == 2
+    assert flow.question_provider.call_count == 2
+    assert flow.summary_provider.call_count == 1
+
+
+def test_custom_interview_question_without_rubric_returns_409(flow):
+    custom = flow.client.post("/interviews", json=CUSTOM_BODY).json()
+    first_id = custom["questions"][0]["id"]
+    with flow.sessions() as session:
+        session.get(InterviewQuestion, UUID(first_id)).rubric = None
+        session.commit()
+
+    response = flow.client.post(
+        f"/interviews/{custom['id']}/questions/{first_id}/answer", data=form(), files=FILES,
+    )
+    assert response.status_code == 409
+    assert response.json()["errorCode"] == "QUESTION_RUBRIC_MISSING"
+    assert response.json()["retryable"] is False
     flow.transcribe.assert_not_called()
     flow.question_provider.assert_not_called()
-    flow.summary_provider.assert_not_called()
 
 
 def test_results_contract_is_in_openapi(flow):
