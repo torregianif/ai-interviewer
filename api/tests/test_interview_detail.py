@@ -189,12 +189,55 @@ def test_get_interview_returns_candidate_turns_and_latest_judgments(
                     "speaker": "candidate",
                     "kind": "answer",
                     "transcript": "A hash map stores values by key.",
-                    "audioUrl": "answer.webm",
+                    "audioUrl": f"/interviews/{INTERVIEW_ID}/turns/{TURN_ID}/audio",
                 }
             ],
         }
     ]
     assert "rubric" not in payload["questions"][0]
+
+
+def test_turn_recording_url_returns_the_audio_file(
+    sqlite_session_factory: sessionmaker[Session],
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recording = b"recorded-answer"
+    monkeypatch.setenv("AUDIO_DIR", str(tmp_path))
+    (tmp_path / "answer.webm").write_bytes(recording)
+    follow_up_id = uuid4()
+    with sqlite_session_factory() as session:
+        seed_interview(session)
+        session.add(
+            InterviewTurn(
+                id=follow_up_id,
+                interview_question_id=QUESTION_ID,
+                sequence=2,
+                speaker="interviewer",
+                kind="follow_up_question",
+                transcript="Can you give an example?",
+            )
+        )
+        session.commit()
+
+    client = db_client(sqlite_session_factory)
+    detail = client.get(f"/interviews/{INTERVIEW_ID}")
+    turns = detail.json()["questions"][0]["turns"]
+    recorded = next(turn for turn in turns if turn["id"] == str(TURN_ID))
+    follow_up = next(turn for turn in turns if turn["id"] == str(follow_up_id))
+    expected_url = f"/interviews/{INTERVIEW_ID}/turns/{TURN_ID}/audio"
+
+    assert recorded["audioUrl"] == expected_url
+    assert follow_up["audioUrl"] is None
+
+    played = client.get(expected_url)
+    assert played.status_code == 200
+    assert played.headers["content-type"] == "audio/webm"
+    assert played.content == recording
+
+    missing = client.get(f"/interviews/{MISSING_ID}/turns/{TURN_ID}/audio")
+    assert missing.status_code == 404
+    assert missing.json()["errorCode"] == "AUDIO_NOT_FOUND"
 
 
 def test_get_interview_returns_null_evaluations_when_unscored(

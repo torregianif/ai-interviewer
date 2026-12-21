@@ -15,7 +15,7 @@ from app.services.interviews import (
     get_interview_service,
 )
 
-from app.routers.interviewer_audio import audio_url
+from app.routers.interviewer_audio import audio_url, turn_recording_url
 
 router = APIRouter(prefix="/interviews", tags=["interviews"])
 
@@ -255,7 +255,11 @@ def get_interview(
                         speaker=turn.speaker,
                         kind=turn.kind,
                         transcript=turn.transcript,
-                        audioUrl=turn.audio_url,
+                        audioUrl=(
+                            turn_recording_url(interview.id, turn.id)
+                            if turn.audio_url
+                            else None
+                        ),
                     )
                     for turn in question.turns
                 ],
