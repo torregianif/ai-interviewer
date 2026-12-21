@@ -206,14 +206,6 @@ def submit_answer(
             audio.file.seek(0)
     answers = []
     judgment = None
-    if evaluate_answers:
-        if readiness_error is not None:
-            with record_evaluation(
-                db, **metric_scope, operation="interview_summary",
-                prior_turn_ids=summary_prior_turn_ids,
-            ):
-                raise readiness_error
-
     metric = record_evaluation(
         db, **metric_scope, operation="question",
         prior_turn_ids=[turn.id for turn in prior_answers],
@@ -258,6 +250,8 @@ def submit_answer(
                 db, **metric_scope, operation="interview_summary",
                 prior_turn_ids=summary_prior_turn_ids,
             ):
+                if readiness_error is not None:
+                    raise readiness_error
                 final = processor.evaluate_interview([*previous_judgments, judgment])
             judgments_to_save.append(JudgmentInterview(
                 id=uuid4(), interview_id=interviewId, score=final.score, summary=final.summary,

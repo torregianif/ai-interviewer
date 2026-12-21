@@ -1,7 +1,7 @@
 import pytest
 
 from evaluation import InvalidEvaluationInput, QuestionJudgment
-from evaluation.follow_up import FollowUpDecision, should_follow_up
+from evaluation.follow_up import FollowUpDecision, decide_follow_up, should_follow_up
 
 
 @pytest.mark.parametrize(
@@ -60,3 +60,19 @@ def test_follow_up_decision_preserves_initial_judgment():
     assert decision.follow_up_question is None
     assert decision.model is None
     assert decision.prompt_version is None
+
+
+@pytest.mark.parametrize(("question", "rubric", "answers"), [
+    (" ", "Rubric", ["Answer"]),
+    ("Question", None, ["Answer"]),
+    ("Question", " ", ["Answer"]),
+    ("Question", "Rubric", []),
+    ("Question", "Rubric", ["Answer", " "]),
+    ("Question", "Rubric", [None]),
+])
+def test_decision_rejects_invalid_inputs_before_inference(monkeypatch, question, rubric, answers):
+    monkeypatch.setattr("evaluation.follow_up.request_follow_up_question",
+                        lambda messages: pytest.fail("unexpected model call"))
+    judgment = QuestionJudgment(score=1, summary="Partial answer.")
+    with pytest.raises(InvalidEvaluationInput):
+        decide_follow_up(question, rubric, answers, judgment, 1)

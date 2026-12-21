@@ -11,10 +11,10 @@ class FollowUpGenerator:
         judgment: QuestionJudgment | None,
         remaining: int,
     ) -> str | None:
-        if judgment is None or rubric is None:
+        if judgment is None:
             return None
         return decide_follow_up(
-            question, rubric, "\n\n".join(answers), judgment, remaining,
+            question, rubric, answers, judgment, remaining,
         ).follow_up_question
 
 

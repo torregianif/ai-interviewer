@@ -303,13 +303,13 @@ def test_final_evaluation_requires_all_question_judgments(flow, previous_state):
     response = flow.client.post(url(flow, 1), data=form(), files=FILES)
     assert response.status_code == 409
     assert response.json()["errorCode"] == "INTERVIEW_NOT_READY"
-    assert flow.question_provider.call_count == 1
+    assert flow.question_provider.call_count == 2
     flow.summary_provider.assert_not_called()
     metrics = flow.client.get(f"/interviews/{flow.interview['id']}/metrics").json()
-    assert len(metrics["answers"]) == 1
+    assert len(metrics["answers"]) == 2
     assert len(metrics["interviewSummaryEvaluations"]) == 1
     assert metrics["interviewSummaryEvaluations"][0]["status"] == "input_failed"
-    assert metrics["totals"]["attempts"] == 1
+    assert metrics["totals"]["attempts"] == 2
     with flow.sessions() as session:
         assert session.scalar(select(func.count()).select_from(InterviewTurn)) == 1
         assert session.scalar(select(JudgmentInterview)) is None
@@ -544,3 +544,20 @@ def test_follow_up_provider_failure_is_measured_and_retryable(flow, monkeypatch)
     retry = flow.client.post(url(flow, 0), data=data, files=FILES)
     assert retry.status_code == 201
     assert retry.json()["nextAction"]["action"] == "next-question"
+
+
+def test_missing_prior_judgment_allows_last_question_follow_up(flow, monkeypatch):
+    assert flow.client.post(url(flow, 0), data=form(), files=FILES).status_code == 201
+    with flow.sessions() as session:
+        session.delete(session.scalar(select(JudgmentQuestion)))
+        session.commit()
+    flow.question_provider.return_value = ProviderResponse(
+        content='{"score": 1, "summary": "Partial answer."}', model="question-model",
+    )
+    monkeypatch.setattr("evaluation.follow_up.request_follow_up_question", Mock(
+        return_value=ProviderResponse(content='{"follow_up_question": "Which metric?"}', model="model"),
+    ))
+    response = flow.client.post(url(flow, 1), data=form(), files=FILES)
+    assert response.status_code == 201
+    assert response.json()["nextAction"]["action"] == "followup"
+    flow.summary_provider.assert_not_called()

@@ -11,7 +11,7 @@ from evaluation.follow_up_prompts import (
 from evaluation.follow_up_response import parse_follow_up_response
 from evaluation.ollama_provider import request_follow_up_question
 from evaluation.telemetry import evaluate_attempt
-from evaluation.service import QuestionJudgment, evaluate_question
+from evaluation.service import QuestionJudgment, evaluate_question, validate_question_input
 
 
 @dataclass(frozen=True)
@@ -62,17 +62,18 @@ def evaluate_for_follow_up(
         answers=[answer],
     )
 
-    return decide_follow_up(question, rubric, answer, initial_judgment, remaining_follow_ups)
+    return decide_follow_up(question, rubric, [answer], initial_judgment, remaining_follow_ups)
 
 
 def decide_follow_up(
     question: str,
     rubric: str,
-    answer: str,
+    answers: list[str],
     initial_judgment: QuestionJudgment,
     remaining_follow_ups: int,
 ) -> FollowUpDecision:
     """Decide on a follow-up using the judgment already computed for this turn."""
+    validate_question_input(question, rubric, answers)
     # POC eligibility policy: score 1 with available follow-up capacity.
     if not should_follow_up(initial_judgment, remaining_follow_ups):
         return FollowUpDecision(
@@ -83,7 +84,7 @@ def decide_follow_up(
     messages = build_follow_up_messages(
         question=question,
         rubric=rubric,
-        answer=answer,
+        answer="\n\n".join(answers),
         initial_summary=initial_judgment.summary,
     )
 
