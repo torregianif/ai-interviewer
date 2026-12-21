@@ -83,7 +83,18 @@ The required question set is the snapshot stored when the interview was created,
 
 Final scoring follows the evaluation module's existing equal-weight policy. The backend saves all judgments, including model and prompt metadata, and marks completion only after the summary succeeds. The audio is saved atomically before inference and retained on model or database failure. Turn and judgment writes remain transactional. A retry after a lost commit acknowledgement preserves the confirmed recording and stored response.
 
-Custom-role generation, automatic follow-ups, speech synthesis, and real metrics remain outside this flow. Interviews created before the evaluation-mode migration finish with the original audio-only behavior. Their evaluations remain null. Create a new bank interview to test scoring.
+Custom-role generation, automatic follow-ups, and speech synthesis remain outside this flow. Interviews created before the evaluation-mode migration finish with the original audio-only behavior. Their evaluations remain null. Create a new bank interview to test scoring.
+
+## Evaluation metrics
+
+- `GET /interviews/{interviewId}/metrics` returns interview totals, answer groups, and separate final-summary evaluations. Interview totals include both question and final-summary evaluations. Evaluation latency sums the duration of each evaluation, including retries, and excludes transcription and upload time.
+- `GET /interviews/{interviewId}/metrics/evaluations/{evaluationId}` returns the evaluation's ordered attempts, per-message and user-field token estimates, configuration, provider counters and timings, and validation outcomes. It works for failed submissions that never created an answer turn.
+
+Question evaluation runs once the question closes. If there are follow-up answers, the same evaluation covers their combined transcripts and the drill-down identifies the contributing turns. An idempotent replay adds no metrics. A resubmission that reruns inference adds a new evaluation under the same answer group.
+
+Ollama supplies the prompt and generated-token totals. Component sizes use an approximate UTF-8 byte-based count. The signed difference from Ollama's prompt count also reflects estimation error and cannot isolate template overhead. Schema hashes, inference settings, and token counts are collected without retaining prompt or completion text. Full token and cost totals are null if incomplete. The observed subtotals and coverage counters indicate what was measured.
+
+Optional local chargeback rates are set on the API process through `EVALUATION_TOKEN_PRICING_JSON`, keyed by model. For example, `{"qwen2.5:3b":{"version":"internal-v1","inputUsdPerMillion":"0.10","outputUsdPerMillion":"0.30"}}` sets illustrative USD rates per million tokens. Without a rate, estimated cost is null. Metrics begin after the migration and instrumentation are deployed.
 
 Whisper, follow-up generation, and Ollama run after the database read transaction is released. Before saving, the backend locks the interview again and verifies both the submission key and the full interview inputs. Concurrent identical requests can repeat inference, but persist a single response. A competing answer that changes the interview causes the stale submission to return a conflict.
 

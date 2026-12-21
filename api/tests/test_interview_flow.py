@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import UUID, uuid4
@@ -203,6 +204,69 @@ def test_invalid_model_output_fails_after_corrective_retry(flow, stage):
     assert_stored(flow, index, recordings=index + 1)
 
 
+def test_evaluation_metrics_keep_failed_attempts_and_aggregate_interview(flow, monkeypatch):
+    monkeypatch.setenv("EVALUATION_TOKEN_PRICING_JSON", json.dumps({
+        model: {"version": "test-v1", "inputUsdPerMillion": "1", "outputUsdPerMillion": "2"}
+        for model in ("question-model", "summary-model")
+    }))
+    usage = {
+        "requestedModel": "question-model", "prompt_eval_count": 100,
+        "eval_count": 10, "eval_duration": 1_000_000,
+    }
+    invalid = ProviderResponse("not json", "question-model:latest", usage)
+    valid = ProviderResponse(
+        '{"score":2,"summary":"Valid."}', "question-model:latest", usage,
+    )
+    flow.question_provider.side_effect = [invalid, invalid, invalid, valid, valid]
+    flow.summary_provider.return_value = ProviderResponse(
+        '{"summary":"Complete."}', "summary-model:latest",
+        {**usage, "requestedModel": "summary-model"},
+    )
+    metrics_url = f"/interviews/{flow.interview['id']}/metrics"
+    assert flow.client.get(metrics_url).json()["answers"] == []
+    submission = form()
+    assert flow.client.post(url(flow, 0), data=submission, files=FILES).status_code == 503
+    pending = flow.client.get(metrics_url).json()["answers"][0]
+    assert pending["turnId"] is None
+    failed = pending["evaluations"][0]
+    assert failed["status"] == "validation_failed"
+    detail_url = f"{metrics_url}/evaluations/{failed['evaluationId']}"
+    detail = flow.client.get(detail_url).json()
+    assert [row["validationFailure"]["terminal"] for row in detail["attempts"]] == [False, True]
+    assert detail["attempts"][0]["provider"]["eval_duration"] == 1_000_000
+    assert [item["role"] for item in detail["attempts"][0]["messages"]] == ["system", "user"]
+    assert {item["field"] for item in detail["attempts"][0]["messages"][1]["components"]} == {
+        "question", "rubric", "answers",
+    }
+    assert "Candidate answer." not in json.dumps(detail)
+
+    accepted = flow.client.post(url(flow, 0), data=submission, files=FILES)
+    assert accepted.status_code == 201
+    assert flow.client.post(url(flow, 0), data=submission, files=FILES).json() == accepted.json()
+    completed = flow.client.post(url(flow, 1), data=form(), files=FILES)
+    assert completed.status_code == 201
+    report = flow.client.get(metrics_url).json()
+    assert report["answers"][0]["turnId"] == accepted.json()["turnId"]
+    assert len(report["answers"][0]["evaluations"]) == 2
+    assert len(report["interviewSummaryEvaluations"]) == 1
+    totals = report["totals"]
+    assert totals["attempts"] == 6
+    assert totals["correctiveRetries"] == 2
+    assert totals["modelValidationFailures"] == 3
+    assert totals["terminalValidationFailures"] == 1
+    assert totals["totalTokens"] == 660
+    assert Decimal(totals["estimatedCostUsd"]) == Decimal("0.00072")
+    assert totals["evaluationLatencyMs"] >= totals["providerLatencyMs"] >= 0
+    summary_id = report["interviewSummaryEvaluations"][0]["evaluationId"]
+    summary_detail = flow.client.get(f"{metrics_url}/evaluations/{summary_id}").json()
+    assert summary_detail["contributingTurnIds"] == [
+        accepted.json()["turnId"], completed.json()["turnId"],
+    ]
+    assert flow.client.get(
+        f"/interviews/{uuid4()}/metrics/evaluations/{failed['evaluationId']}"
+    ).status_code == 404
+
+
 @pytest.mark.parametrize("rubric", [None, "", "   "])
 def test_bank_question_without_rubric_cannot_advance(flow, rubric):
     with flow.sessions() as session:
@@ -236,7 +300,13 @@ def test_final_evaluation_requires_all_question_judgments(flow, previous_state):
     response = flow.client.post(url(flow, 1), data=form(), files=FILES)
     assert response.status_code == 409
     assert response.json()["errorCode"] == "INTERVIEW_NOT_READY"
+    assert flow.question_provider.call_count == 1
     flow.summary_provider.assert_not_called()
+    metrics = flow.client.get(f"/interviews/{flow.interview['id']}/metrics").json()
+    assert len(metrics["answers"]) == 1
+    assert len(metrics["interviewSummaryEvaluations"]) == 1
+    assert metrics["interviewSummaryEvaluations"][0]["status"] == "input_failed"
+    assert metrics["totals"]["attempts"] == 1
     with flow.sessions() as session:
         assert session.scalar(select(func.count()).select_from(InterviewTurn)) == 1
         assert session.scalar(select(JudgmentInterview)) is None

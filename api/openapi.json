@@ -490,6 +490,142 @@
         }
       }
     },
+    "/interviews/{interviewId}/metrics": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Get Interview Metrics",
+        "operationId": "getInterviewMetrics",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interviewid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewMetrics"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/interviews/{interviewId}/metrics/evaluations/{evaluationId}": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Get Interview Evaluation Metrics",
+        "operationId": "getInterviewEvaluationMetrics",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interviewid"
+            }
+          },
+          {
+            "name": "evaluationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Evaluationid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -541,6 +677,51 @@
         ],
         "title": "Action"
       },
+      "AnswerMetrics": {
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Questionid"
+          },
+          "clientTurnId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Clientturnid"
+          },
+          "turnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnid"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/EvaluationTotals"
+          },
+          "evaluations": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationSummary"
+            },
+            "type": "array",
+            "title": "Evaluations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questionId",
+          "clientTurnId",
+          "turnId",
+          "totals",
+          "evaluations"
+        ],
+        "title": "AnswerMetrics"
+      },
       "AnswerResponse": {
         "properties": {
           "turnId": {
@@ -589,6 +770,65 @@
           "transcript"
         ],
         "title": "AnswerTranscript"
+      },
+      "AttemptCost": {
+        "properties": {
+          "pricingVersion": {
+            "type": "string",
+            "title": "Pricingversion"
+          },
+          "inputUsdPerMillion": {
+            "type": "string",
+            "title": "Inputusdpermillion"
+          },
+          "outputUsdPerMillion": {
+            "type": "string",
+            "title": "Outputusdpermillion"
+          },
+          "inputUsd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputusd"
+          },
+          "outputUsd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputusd"
+          },
+          "totalUsd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totalusd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pricingVersion",
+          "inputUsdPerMillion",
+          "outputUsdPerMillion",
+          "inputUsd",
+          "outputUsd",
+          "totalUsd"
+        ],
+        "title": "AttemptCost"
       },
       "Body_submitInterviewAnswer": {
         "properties": {
@@ -763,6 +1003,434 @@
         ],
         "title": "ErrorResponse"
       },
+      "EvaluationAttempt": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "correctiveRetry": {
+            "type": "boolean",
+            "title": "Correctiveretry"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "latencyMs": {
+            "type": "number",
+            "title": "Latencyms"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageUsage"
+            },
+            "type": "array",
+            "title": "Messages"
+          },
+          "componentEstimateMethod": {
+            "type": "string",
+            "title": "Componentestimatemethod"
+          },
+          "promptTokenEstimateDifference": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompttokenestimatedifference"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttemptCost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "validationFailure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "correctiveRetry",
+          "status",
+          "latencyMs",
+          "messages",
+          "componentEstimateMethod"
+        ],
+        "title": "EvaluationAttempt"
+      },
+      "EvaluationDetail": {
+        "properties": {
+          "evaluationId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Evaluationid"
+          },
+          "questionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Questionid"
+          },
+          "clientTurnId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Clientturnid"
+          },
+          "turnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnid"
+          },
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "promptVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promptversion"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/EvaluationTotals"
+          },
+          "contributingTurnIds": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Contributingturnids"
+          },
+          "inputValidationErrorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputvalidationerrorcode"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationAttempt"
+            },
+            "type": "array",
+            "title": "Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluationId",
+          "questionId",
+          "clientTurnId",
+          "turnId",
+          "operation",
+          "status",
+          "promptVersion",
+          "createdAt",
+          "totals",
+          "contributingTurnIds",
+          "inputValidationErrorCode",
+          "attempts"
+        ],
+        "title": "EvaluationDetail"
+      },
+      "EvaluationSummary": {
+        "properties": {
+          "evaluationId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Evaluationid"
+          },
+          "questionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Questionid"
+          },
+          "clientTurnId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Clientturnid"
+          },
+          "turnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnid"
+          },
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "promptVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promptversion"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/EvaluationTotals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluationId",
+          "questionId",
+          "clientTurnId",
+          "turnId",
+          "operation",
+          "status",
+          "promptVersion",
+          "createdAt",
+          "totals"
+        ],
+        "title": "EvaluationSummary"
+      },
+      "EvaluationTotals": {
+        "properties": {
+          "evaluations": {
+            "type": "integer",
+            "title": "Evaluations"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "correctiveRetries": {
+            "type": "integer",
+            "title": "Correctiveretries"
+          },
+          "modelValidationFailures": {
+            "type": "integer",
+            "title": "Modelvalidationfailures"
+          },
+          "inputValidationFailures": {
+            "type": "integer",
+            "title": "Inputvalidationfailures"
+          },
+          "terminalValidationFailures": {
+            "type": "integer",
+            "title": "Terminalvalidationfailures"
+          },
+          "providerFailures": {
+            "type": "integer",
+            "title": "Providerfailures"
+          },
+          "providerEnvelopeFailures": {
+            "type": "integer",
+            "title": "Providerenvelopefailures"
+          },
+          "evaluationLatencyMs": {
+            "type": "number",
+            "title": "Evaluationlatencyms"
+          },
+          "averageEvaluationLatencyMs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averageevaluationlatencyms"
+          },
+          "providerLatencyMs": {
+            "type": "number",
+            "title": "Providerlatencyms"
+          },
+          "inputTokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputtokens"
+          },
+          "outputTokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputtokens"
+          },
+          "totalTokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totaltokens"
+          },
+          "attemptsWithTokenTotals": {
+            "type": "integer",
+            "title": "Attemptswithtokentotals"
+          },
+          "observedTokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observedtokens"
+          },
+          "estimatedCostUsd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimatedcostusd"
+          },
+          "observedEstimatedCostUsd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observedestimatedcostusd"
+          },
+          "attemptsWithEstimatedCost": {
+            "type": "integer",
+            "title": "Attemptswithestimatedcost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluations",
+          "attempts",
+          "correctiveRetries",
+          "modelValidationFailures",
+          "inputValidationFailures",
+          "terminalValidationFailures",
+          "providerFailures",
+          "providerEnvelopeFailures",
+          "evaluationLatencyMs",
+          "averageEvaluationLatencyMs",
+          "providerLatencyMs",
+          "inputTokens",
+          "outputTokens",
+          "totalTokens",
+          "attemptsWithTokenTotals",
+          "observedTokens",
+          "estimatedCostUsd",
+          "observedEstimatedCostUsd",
+          "attemptsWithEstimatedCost"
+        ],
+        "title": "EvaluationTotals"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -810,6 +1478,40 @@
           "promptVersion"
         ],
         "title": "InterviewEvaluationResult"
+      },
+      "InterviewMetrics": {
+        "properties": {
+          "interviewId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Interviewid"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/EvaluationTotals"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerMetrics"
+            },
+            "type": "array",
+            "title": "Answers"
+          },
+          "interviewSummaryEvaluations": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationSummary"
+            },
+            "type": "array",
+            "title": "Interviewsummaryevaluations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "interviewId",
+          "totals",
+          "answers",
+          "interviewSummaryEvaluations"
+        ],
+        "title": "InterviewMetrics"
       },
       "InterviewQuestionItem": {
         "properties": {
@@ -895,6 +1597,78 @@
           "evaluation"
         ],
         "title": "InterviewResultsResponse"
+      },
+      "MessageComponent": {
+        "properties": {
+          "utf8Bytes": {
+            "type": "integer",
+            "title": "Utf8Bytes"
+          },
+          "estimatedTokens": {
+            "type": "integer",
+            "title": "Estimatedtokens"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          }
+        },
+        "type": "object",
+        "required": [
+          "utf8Bytes",
+          "estimatedTokens",
+          "field",
+          "index"
+        ],
+        "title": "MessageComponent"
+      },
+      "MessageUsage": {
+        "properties": {
+          "utf8Bytes": {
+            "type": "integer",
+            "title": "Utf8Bytes"
+          },
+          "estimatedTokens": {
+            "type": "integer",
+            "title": "Estimatedtokens"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "components": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MessageComponent"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Components"
+          }
+        },
+        "type": "object",
+        "required": [
+          "utf8Bytes",
+          "estimatedTokens",
+          "role"
+        ],
+        "title": "MessageUsage"
       },
       "MetricsResponse": {
         "properties": {
@@ -1118,6 +1892,52 @@
         "additionalProperties": false,
         "type": "object",
         "title": "SettingsUpdateRequest"
+      },
+      "TextUsage": {
+        "properties": {
+          "utf8Bytes": {
+            "type": "integer",
+            "title": "Utf8Bytes"
+          },
+          "estimatedTokens": {
+            "type": "integer",
+            "title": "Estimatedtokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "utf8Bytes",
+          "estimatedTokens"
+        ],
+        "title": "TextUsage"
+      },
+      "ValidationFailure": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "willRetry": {
+            "type": "boolean",
+            "title": "Willretry"
+          },
+          "terminal": {
+            "type": "boolean",
+            "title": "Terminal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "reason",
+          "willRetry",
+          "terminal"
+        ],
+        "title": "ValidationFailure"
       }
     }
   }

@@ -3,7 +3,8 @@
 import json
 import math
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from hashlib import sha256
 from http.client import HTTPException
 from typing import Any, Final
 from urllib.error import URLError
@@ -21,11 +22,14 @@ DEFAULT_NUM_PREDICT: Final = 512
 class LocalLLMProviderError(RuntimeError):
     """Raised when local LLM configuration, transport, or output is invalid."""
 
+    telemetry: dict[str, Any] | None = None
+
 
 @dataclass(frozen=True)
 class ProviderResponse:
     content: str
     model: str
+    telemetry: dict[str, Any] = field(default_factory=dict, compare=False)
 
 
 def _base_url() -> str:
@@ -115,6 +119,15 @@ def request_structured_output(
         "stream": False,
         "options": _inference_options(num_predict),
     }
+    telemetry = {
+        "requestedModel": model,
+        "options": payload["options"],
+        "timeoutSeconds": DEFAULT_TIMEOUT_SECONDS,
+        "stream": False,
+        "schemaSha256": sha256(
+            json.dumps(response_schema, sort_keys=True).encode()
+        ).hexdigest(),
+    }
 
     try:
         request = Request(
@@ -125,22 +138,48 @@ def request_structured_output(
         )
         with urlopen(request, timeout=DEFAULT_TIMEOUT_SECONDS) as response:
             result = json.load(response)
+        if isinstance(result, dict):
+            for key in (
+                "prompt_eval_count", "prompt_eval_cached_count", "eval_count",
+                "total_duration", "load_duration", "prompt_eval_duration", "eval_duration",
+            ):
+                value = result.get(key)
+                if type(value) is int and value >= 0:
+                    telemetry[key] = value
+            if isinstance(result.get("done_reason"), str):
+                telemetry["doneReason"] = result["done_reason"]
         content = result["message"]["content"]
         response_model = result["model"]
+    except json.JSONDecodeError as exc:
+        telemetry["envelopeValidationFailure"] = "INVALID_JSON_ENVELOPE"
+        error = LocalLLMProviderError("Unable to obtain a response from Ollama.")
+        error.telemetry = telemetry
+        raise error from exc
     except (URLError, OSError, ValueError, HTTPException) as exc:
-        raise LocalLLMProviderError(
+        error = LocalLLMProviderError(
             "Unable to obtain a response from Ollama."
-        ) from exc
+        )
+        error.telemetry = telemetry
+        raise error from exc
     except (KeyError, TypeError) as exc:
-        raise LocalLLMProviderError("Ollama returned an invalid response.") from exc
+        telemetry["envelopeValidationFailure"] = "INVALID_ENVELOPE"
+        error = LocalLLMProviderError("Ollama returned an invalid response.")
+        error.telemetry = telemetry
+        raise error from exc
 
     if not isinstance(content, str) or not content.strip():
-        raise LocalLLMProviderError(
+        telemetry["envelopeValidationFailure"] = "INVALID_MESSAGE_CONTENT"
+        error = LocalLLMProviderError(
             "Ollama returned an invalid response. Missing or invalid message content."
         )
+        error.telemetry = telemetry
+        raise error
     if not isinstance(response_model, str) or not response_model.strip():
-        raise LocalLLMProviderError(
+        telemetry["envelopeValidationFailure"] = "INVALID_MODEL_IDENTIFIER"
+        error = LocalLLMProviderError(
             "Ollama returned an invalid response. Missing or invalid model identifier."
         )
+        error.telemetry = telemetry
+        raise error
 
-    return ProviderResponse(content=content, model=response_model.strip())
+    return ProviderResponse(content=content, model=response_model.strip(), telemetry=telemetry)
