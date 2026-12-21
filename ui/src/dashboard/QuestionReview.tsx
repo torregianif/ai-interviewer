@@ -2,21 +2,44 @@ import { memo } from "react";
 import type { InterviewQuestionDetailItem, InterviewTurnItem } from "../api/generated/models";
 import { formatQuestionScore } from "./format";
 
+const API_BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
 interface QuestionReviewProps {
   question: InterviewQuestionDetailItem;
 }
 
-function candidateTranscripts(turns: InterviewTurnItem[]): string {
-  const lines = turns
-    .filter((turn) => turn.speaker === "candidate")
-    .map((turn) => turn.transcript?.trim() ?? "")
-    .filter((transcript) => transcript.length > 0);
-  return lines.length > 0 ? lines.join("\n\n") : "No transcript stored.";
+interface AnswerTurnProps {
+  turn: InterviewTurnItem;
 }
+
+function recordingSrc(path: string): string {
+  return `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+const AnswerTurn = memo(function AnswerTurn({ turn }: AnswerTurnProps) {
+  const transcript = turn.transcript?.trim() ?? "";
+  return (
+    <div className="mt-3">
+      <p className="whitespace-pre-wrap text-base leading-relaxed">
+        {transcript.length > 0 ? transcript : "No transcript stored."}
+      </p>
+      {turn.audioUrl ? (
+        <audio
+          className="mt-3 w-full"
+          controls
+          src={recordingSrc(turn.audioUrl)}
+          aria-label="Play answer"
+        />
+      ) : null}
+    </div>
+  );
+});
 
 export const QuestionReview = memo(function QuestionReview({
   question,
 }: QuestionReviewProps) {
+  const answers = question.turns.filter((turn) => turn.speaker === "candidate");
+
   return (
     <li className="rounded-2xl border border-line bg-card px-5 py-4">
       <p className="text-sm font-medium text-muted">Question {question.position}</p>
@@ -30,9 +53,11 @@ export const QuestionReview = memo(function QuestionReview({
       {question.evaluation ? (
         <p className="mt-1 text-sm leading-relaxed">{question.evaluation.summary}</p>
       ) : null}
-      <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed">
-        {candidateTranscripts(question.turns)}
-      </p>
+      {answers.length === 0 ? (
+        <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed">No transcript stored.</p>
+      ) : (
+        answers.map((turn) => <AnswerTurn key={turn.id} turn={turn} />)
+      )}
     </li>
   );
 });

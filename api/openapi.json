@@ -296,6 +296,69 @@
         }
       }
     },
+    "/interviews/{interviewId}/turns/{turnId}/audio": {
+      "get": {
+        "tags": [
+          "interviews"
+        ],
+        "summary": "Play Turn Recording",
+        "operationId": "playTurnRecording",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interviewid"
+            }
+          },
+          {
+            "name": "turnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Turnid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "audio/webm": {},
+              "audio/ogg": {},
+              "audio/wav": {},
+              "audio/mp4": {},
+              "audio/mpeg": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/interviews/{interviewId}/questions/{questionId}/answer": {
       "post": {
         "tags": [

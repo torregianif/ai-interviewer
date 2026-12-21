@@ -400,6 +400,105 @@ export function usePlayInterviewerAudio<TData = Awaited<ReturnType<typeof playIn
 
 
 /**
+ * @summary Play Turn Recording
+ */
+export const playTurnRecording = (
+    interviewId: string,
+    turnId: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<unknown>(
+      {url: `/interviews/${interviewId}/turns/${turnId}/audio`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getPlayTurnRecordingQueryKey = (interviewId?: string,
+    turnId?: string,) => {
+    return [
+    `/interviews/${interviewId}/turns/${turnId}/audio`
+    ] as const;
+    }
+
+    
+export const getPlayTurnRecordingQueryOptions = <TData = Awaited<ReturnType<typeof playTurnRecording>>, TError = ErrorType<ErrorResponse>>(interviewId: string,
+    turnId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof playTurnRecording>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPlayTurnRecordingQueryKey(interviewId,turnId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof playTurnRecording>>> = ({ signal }) => playTurnRecording(interviewId,turnId, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(interviewId && turnId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof playTurnRecording>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PlayTurnRecordingQueryResult = NonNullable<Awaited<ReturnType<typeof playTurnRecording>>>
+export type PlayTurnRecordingQueryError = ErrorType<ErrorResponse>
+
+
+export function usePlayTurnRecording<TData = Awaited<ReturnType<typeof playTurnRecording>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    turnId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof playTurnRecording>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof playTurnRecording>>,
+          TError,
+          Awaited<ReturnType<typeof playTurnRecording>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePlayTurnRecording<TData = Awaited<ReturnType<typeof playTurnRecording>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    turnId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof playTurnRecording>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof playTurnRecording>>,
+          TError,
+          Awaited<ReturnType<typeof playTurnRecording>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePlayTurnRecording<TData = Awaited<ReturnType<typeof playTurnRecording>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    turnId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof playTurnRecording>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Play Turn Recording
+ */
+
+export function usePlayTurnRecording<TData = Awaited<ReturnType<typeof playTurnRecording>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    turnId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof playTurnRecording>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPlayTurnRecordingQueryOptions(interviewId,turnId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Submit Answer
  */
 export const submitInterviewAnswer = (

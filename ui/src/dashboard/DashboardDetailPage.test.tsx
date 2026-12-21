@@ -56,6 +56,22 @@ describe("DashboardDetailPage", () => {
               speaker: "candidate",
               kind: "answer",
               transcript: "A hash map stores values by key.",
+              audioUrl: "/interviews/interview-1/turns/turn-1/audio",
+            },
+            {
+              id: "turn-2",
+              sequence: 2,
+              speaker: "interviewer",
+              kind: "follow_up_question",
+              transcript: "Can you give an example?",
+              audioUrl: null,
+            },
+            {
+              id: "turn-3",
+              sequence: 3,
+              speaker: "candidate",
+              kind: "follow_up_answer",
+              transcript: "",
               audioUrl: null,
             },
           ],
@@ -69,6 +85,15 @@ describe("DashboardDetailPage", () => {
     expect(screen.getByText("Strong interview.")).toBeTruthy();
     expect(screen.getByText("What is a hash map?")).toBeTruthy();
     expect(screen.getByText("A hash map stores values by key.")).toBeTruthy();
+    expect(screen.getByText("No transcript stored.")).toBeTruthy();
+    expect(screen.queryByText("Can you give an example?")).toBeNull();
+    const apiBase = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+    const player = screen.getByLabelText("Play answer");
+    expect(player.tagName).toBe("AUDIO");
+    expect(player.getAttribute("src")).toBe(
+      `${apiBase}/interviews/interview-1/turns/turn-1/audio`,
+    );
+    expect(screen.getAllByLabelText("Play answer")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Back to interviews" }).getAttribute("href")).toBe(
       "/dashboard",
     );
