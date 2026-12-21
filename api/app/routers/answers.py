@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -24,7 +25,6 @@ from app.services.answer_processing import (
 from app.services.evaluation_metrics import record_evaluation
 from app.services.follow_up_generation import (
     FollowUpGenerator,
-    PreviousTurn,
     get_follow_up_generator,
 )
 
@@ -179,7 +179,6 @@ def submit_answer(
     summary_prior_turn_ids = []
     readiness_error = None
     if evaluate_answers and len(pending) == 1:
-        # A follow-up may keep this question open. Apply readiness errors only at END.
         try:
             previous_judgments = load_evaluation_history(db, interviewId, questionId)
             summary_prior_turn_ids = db.scalars(
@@ -232,24 +231,37 @@ def submit_answer(
             raise
         finally:
             audio.file.seek(0)
-    follow_up_count = sum(t.kind == "follow_up_question" for t in history)
-    follow_up = None
-    if follow_up_count < interview.max_follow_ups:
-        try:
-            follow_up = follow_ups.generate(
-                question.text, question.rubric,
-                [PreviousTurn(t.speaker, t.kind, t.transcript, t.audio_url) for t in history],
-                audio.file,
+    answers = []
+    judgment = None
+    metric = record_evaluation(
+        db, **metric_scope, operation="question",
+        prior_turn_ids=[turn.id for turn in prior_answers],
+    ) if evaluate_answers else nullcontext()
+    with metric:
+        if evaluate_answers:
+            previous_answers = [turn.transcript for turn in prior_answers]
+            if any(not text or not text.strip() for text in previous_answers):
+                raise APIError(status_code=409, detail="An earlier answer is missing its transcript.",
+                               error_code="INVALID_EVALUATION_INPUT", retryable=False)
+            answers = [*previous_answers, transcript]
+            judgment = processor.evaluate_question(
+                question.text, question.rubric, answers,
             )
-            if follow_up is not None:
-                if not isinstance(follow_up, str) or not follow_up.strip():
-                    raise ValueError("The follow-up must be non-empty text or None.")
-                follow_up = follow_up.strip()
-        except Exception as exc:
-            raise APIError(status_code=503, detail="Follow-up generation failed.",
-                           error_code="FOLLOW_UP_GENERATION_FAILED", retryable=True) from exc
-        finally:
-            audio.file.seek(0)
+        follow_up_count = sum(t.kind == "follow_up_question" for t in history)
+        follow_up = None
+        if follow_up_count < interview.max_follow_ups:
+            try:
+                follow_up = follow_ups.generate(
+                    question.text, question.rubric,
+                    answers, judgment, interview.max_follow_ups - follow_up_count,
+                )
+                if follow_up is not None:
+                    if not isinstance(follow_up, str) or not follow_up.strip():
+                        raise ValueError("The follow-up must be non-empty text or None.")
+                    follow_up = follow_up.strip()
+            except Exception as exc:
+                raise APIError(status_code=503, detail="Follow-up generation failed.",
+                               error_code="FOLLOW_UP_GENERATION_FAILED", retryable=True) from exc
 
     if follow_up is not None:
         action = NextAction(action=Action.FOLLOWUP, question=follow_up)
@@ -259,30 +271,14 @@ def submit_answer(
         action = NextAction(action=Action.END, question=None)
 
     if evaluate_answers and follow_up is None:
-        if action.action == Action.END and readiness_error is not None:
-            with record_evaluation(
-                db, **metric_scope, operation="interview_summary",
-                prior_turn_ids=summary_prior_turn_ids,
-            ):
-                raise readiness_error
-
-        with record_evaluation(
-            db, **metric_scope, operation="question",
-            prior_turn_ids=[turn.id for turn in prior_answers],
-        ):
-            previous_answers = [turn.transcript for turn in prior_answers]
-            if any(not text or not text.strip() for text in previous_answers):
-                raise APIError(status_code=409, detail="An earlier answer is missing its transcript.",
-                               error_code="INVALID_EVALUATION_INPUT", retryable=False)
-            judgment = processor.evaluate_question(
-                question.text, question.rubric, [*previous_answers, transcript],
-            )
         # No flush before readiness: the current judgment is supplied explicitly.
         if action.action == Action.END:
             with record_evaluation(
                 db, **metric_scope, operation="interview_summary",
                 prior_turn_ids=summary_prior_turn_ids,
             ):
+                if readiness_error is not None:
+                    raise readiness_error
                 final = processor.evaluate_interview([*previous_judgments, judgment])
             judgments_to_save.append(JudgmentInterview(
                 id=uuid4(), interview_id=interviewId, score=final.score, summary=final.summary,

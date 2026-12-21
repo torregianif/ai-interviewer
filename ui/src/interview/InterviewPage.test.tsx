@@ -407,12 +407,19 @@ describe("InterviewPage", () => {
     await admit();
     await finishSpeech();
     await pressDone();
-    await settle(Action.followup, "Tell me more");
-
-    expect(screen.getByRole("heading", { name: "First question" })).toBeTruthy();
-    expect(screen.getByRole("alert")).toHaveProperty("textContent", "Could not continue this interview.");
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Tell me more" })).toBeNull();
+    await settle(Action.followup, "Tell me more", "/audio/follow-up");
+    expect(screen.getByRole("heading", { name: "Tell me more" })).toBeTruthy();
+    await finishSpeech();
+    await pressDone();
+    expect(submit.calls[1]?.questionId).toBe("first");
+    expect(submit.calls[1]?.data.answerType).toBe(BodySubmitInterviewAnswerAnswerType.follow_up_answer);
+    await settle(Action["next-question"]);
+    await finishSpeech();
+    await pressDone();
+    expect(submit.calls[2]?.questionId).toBe("second");
+    expect(submit.calls[2]?.data.answerType).toBe(BodySubmitInterviewAnswerAnswerType.normal);
+    await settle(Action.end);
+    expect(screen.getByRole("heading", { name: "Interview complete" })).toBeTruthy();
   });
 
   it("returns to the question when stopping the recording throws", async () => {

@@ -73,8 +73,9 @@ def evaluate_attempt(
         response = request(messages)
         return response, parse(response.content)
 
-    trace.prompt_version = prompt_version
+    trace.prompt_version = trace.prompt_version or prompt_version
     attempt: dict[str, Any] = {
+        "promptVersion": prompt_version,
         "number": len(trace.attempts) + 1,
         "correctiveRetry": corrective,
         "messages": [],
