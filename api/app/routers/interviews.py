@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -14,7 +15,7 @@ from app.services.interviews import (
     get_interview_service,
 )
 
-from app.routers.interviewer_audio import audio_url
+from app.routers.interviewer_audio import audio_url, turn_recording_url
 
 router = APIRouter(prefix="/interviews", tags=["interviews"])
 
@@ -90,6 +91,85 @@ class CreateInterviewResponse(BaseModel):
     questions: list[InterviewQuestionItem]
 
 
+class InterviewListItem(BaseModel):
+    id: UUID
+    candidateName: str
+    roleName: str
+    interviewDate: datetime | None
+    status: str
+    evaluation: int | None
+
+
+class InterviewListResponse(BaseModel):
+    items: list[InterviewListItem]
+
+
+class InterviewTurnItem(BaseModel):
+    id: UUID
+    sequence: int
+    speaker: str
+    kind: str
+    transcript: str | None
+    audioUrl: str | None
+
+
+class QuestionJudgmentItem(BaseModel):
+    score: int
+    summary: str
+
+
+class InterviewJudgmentItem(BaseModel):
+    score: int
+    summary: str
+    model: str
+    promptVersion: str
+
+
+class InterviewQuestionDetailItem(BaseModel):
+    id: UUID
+    position: int
+    text: str
+    audioUrl: str
+    evaluation: QuestionJudgmentItem | None
+    turns: list[InterviewTurnItem]
+
+
+class InterviewDetailResponse(BaseModel):
+    id: UUID
+    candidateName: str
+    email: str
+    roleName: str
+    interviewDate: datetime | None
+    status: str
+    evaluation: InterviewJudgmentItem | None
+    questions: list[InterviewQuestionDetailItem]
+
+
+@router.get(
+    "",
+    response_model=InterviewListResponse,
+    operation_id="listInterviews",
+    responses={500: {"model": ErrorResponse}},
+)
+def list_interviews(
+    service: InterviewService = Depends(get_interview_service),
+) -> InterviewListResponse:
+    """List interviews for recruiter review, newest first."""
+    return InterviewListResponse(
+        items=[
+            InterviewListItem(
+                id=item.id,
+                candidateName=item.candidate_name,
+                roleName=item.role_name,
+                interviewDate=item.interview_date,
+                status=item.status,
+                evaluation=item.evaluation,
+            )
+            for item in service.list_interviews()
+        ]
+    )
+
+
 @router.post(
     "",
     response_model=CreateInterviewResponse,
@@ -117,5 +197,73 @@ def create_interview(
         questions=[
             InterviewQuestionItem(id=q.id, position=q.position, text=q.text, audioUrl=audio_url(created.id, "questions", q.id))
             for q in created.questions
+        ],
+    )
+
+
+@router.get(
+    "/{interviewId}",
+    response_model=InterviewDetailResponse,
+    operation_id="getInterview",
+    responses={
+        404: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
+        500: {"model": ErrorResponse},
+    },
+)
+def get_interview(
+    interviewId: UUID,
+    service: InterviewService = Depends(get_interview_service),
+) -> InterviewDetailResponse:
+    """Return one interview with candidate, questions, turns, and latest judgments."""
+    interview = service.get_interview(interviewId)
+    return InterviewDetailResponse(
+        id=interview.id,
+        candidateName=interview.candidate_name,
+        email=interview.email,
+        roleName=interview.role_name,
+        interviewDate=interview.interview_date,
+        status=interview.status,
+        evaluation=(
+            InterviewJudgmentItem(
+                score=interview.evaluation.score,
+                summary=interview.evaluation.summary,
+                model=interview.evaluation.model,
+                promptVersion=interview.evaluation.prompt_version,
+            )
+            if interview.evaluation
+            else None
+        ),
+        questions=[
+            InterviewQuestionDetailItem(
+                id=question.id,
+                position=question.position,
+                text=question.text,
+                audioUrl=audio_url(interview.id, "questions", question.id),
+                evaluation=(
+                    QuestionJudgmentItem(
+                        score=question.evaluation.score,
+                        summary=question.evaluation.summary,
+                    )
+                    if question.evaluation
+                    else None
+                ),
+                turns=[
+                    InterviewTurnItem(
+                        id=turn.id,
+                        sequence=turn.sequence,
+                        speaker=turn.speaker,
+                        kind=turn.kind,
+                        transcript=turn.transcript,
+                        audioUrl=(
+                            turn_recording_url(interview.id, turn.id)
+                            if turn.audio_url
+                            else None
+                        ),
+                    )
+                    for turn in question.turns
+                ],
+            )
+            for question in interview.questions
         ],
     )

@@ -28,6 +28,15 @@ Compose applies the existing migrations and seeds the question bank. It connects
 
 Whisper runs on CPU using the `base` model by default. The first answer downloads its model; the `speech_models` Docker volume preserves that cache. Set `SPEECH_WHISPER_MODEL` to choose another model. Export `SPEECH_LANGUAGE=es` or `SPEECH_LANGUAGE=en` before starting Compose to select a language, or leave it unset for automatic detection.
 
+## Interview list and detail
+
+```bash
+curl http://localhost:8000/interviews
+curl http://localhost:8000/interviews/INTERVIEW_ID
+```
+
+`GET /interviews` lists each interview with `candidateName`, `roleName`, `interviewDate`, `status`, and the latest `evaluation` score (`null` until judged). `GET /interviews/{interviewId}` returns the candidate, questions, turns, and latest judgments.
+
 ## Create and answer an interview
 
 Interactive API documentation is available at `http://localhost:8000/docs`. The same flow can be exercised with curl:

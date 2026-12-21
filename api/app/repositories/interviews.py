@@ -8,7 +8,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import BankQuestion, Candidate, Interview, InterviewQuestion, Role
+from app.models import (
+    BankQuestion,
+    Candidate,
+    Interview,
+    InterviewQuestion,
+    InterviewTurn,
+    JudgmentInterview,
+    JudgmentQuestion,
+    Role,
+)
 from app.repositories.roles import RoleRecord
 
 
@@ -59,6 +68,61 @@ class CreatedInterview:
     questions: list[CreatedQuestion]
 
 
+@dataclass(frozen=True)
+class InterviewListRecord:
+    id: uuid.UUID
+    candidate_name: str
+    role_name: str
+    interview_date: datetime | None
+    status: str
+    evaluation: int | None
+
+
+@dataclass(frozen=True)
+class InterviewTurnRecord:
+    id: uuid.UUID
+    sequence: int
+    speaker: str
+    kind: str
+    transcript: str | None
+    audio_url: str | None
+
+
+@dataclass(frozen=True)
+class QuestionJudgmentRecord:
+    score: int
+    summary: str
+
+
+@dataclass(frozen=True)
+class InterviewJudgmentRecord:
+    score: int
+    summary: str
+    model: str
+    prompt_version: str
+
+
+@dataclass(frozen=True)
+class InterviewQuestionDetailRecord:
+    id: uuid.UUID
+    position: int
+    text: str
+    evaluation: QuestionJudgmentRecord | None
+    turns: list[InterviewTurnRecord]
+
+
+@dataclass(frozen=True)
+class InterviewDetailRecord:
+    id: uuid.UUID
+    candidate_name: str
+    email: str
+    role_name: str
+    interview_date: datetime | None
+    status: str
+    evaluation: InterviewJudgmentRecord | None
+    questions: list[InterviewQuestionDetailRecord]
+
+
 class InterviewRepository(Protocol):
     def find_role(self, role_id: uuid.UUID) -> RoleRecord | None:
         ...
@@ -72,6 +136,12 @@ class InterviewRepository(Protocol):
         ...
 
     def create_interview(self, new: NewInterview) -> CreatedInterview:
+        ...
+
+    def list_interviews(self) -> list[InterviewListRecord]:
+        ...
+
+    def get_interview(self, interview_id: uuid.UUID) -> InterviewDetailRecord | None:
         ...
 
 
@@ -164,6 +234,118 @@ class SQLAlchemyInterviewRepository:
             self._db.rollback()
             raise
         return created
+
+    def list_interviews(self) -> list[InterviewListRecord]:
+        rows = self._db.execute(
+            select(Interview, Candidate)
+            .join(Candidate, Candidate.id == Interview.candidate_id)
+            .order_by(Interview.started_at.desc(), Interview.id.desc())
+        ).all()
+        judgments = self._db.scalars(
+            select(JudgmentInterview).order_by(
+                JudgmentInterview.created_at.desc(),
+                JudgmentInterview.id.desc(),
+            )
+        ).all()
+        latest_scores: dict[uuid.UUID, int] = {}
+        for judgment in judgments:
+            latest_scores.setdefault(judgment.interview_id, judgment.score)
+        return [
+            InterviewListRecord(
+                id=interview.id,
+                candidate_name=f"{candidate.first_name} {candidate.last_name}",
+                role_name=interview.role_name,
+                interview_date=interview.started_at,
+                status=interview.status,
+                evaluation=latest_scores.get(interview.id),
+            )
+            for interview, candidate in rows
+        ]
+
+    def get_interview(self, interview_id: uuid.UUID) -> InterviewDetailRecord | None:
+        row = self._db.execute(
+            select(Interview, Candidate)
+            .join(Candidate, Candidate.id == Interview.candidate_id)
+            .where(Interview.id == interview_id)
+        ).first()
+        if row is None:
+            return None
+        interview, candidate = row
+        questions = self._db.scalars(
+            select(InterviewQuestion)
+            .where(InterviewQuestion.interview_id == interview_id)
+            .order_by(InterviewQuestion.position.asc(), InterviewQuestion.id.asc())
+        ).all()
+        turns = self._db.scalars(
+            select(InterviewTurn)
+            .join(InterviewQuestion)
+            .where(InterviewQuestion.interview_id == interview_id)
+            .order_by(InterviewTurn.sequence.asc(), InterviewTurn.id.asc())
+        ).all()
+        question_judgments = self._db.scalars(
+            select(JudgmentQuestion)
+            .join(InterviewQuestion)
+            .where(InterviewQuestion.interview_id == interview_id)
+            .order_by(
+                JudgmentQuestion.created_at.desc(), JudgmentQuestion.id.desc()
+            )
+        ).all()
+        latest_question: dict[uuid.UUID, QuestionJudgmentRecord] = {}
+        for judgment in question_judgments:
+            latest_question.setdefault(
+                judgment.interview_question_id,
+                QuestionJudgmentRecord(
+                    score=judgment.score, summary=judgment.summary
+                ),
+            )
+        turns_by_question: dict[uuid.UUID, list[InterviewTurnRecord]] = {}
+        for turn in turns:
+            turns_by_question.setdefault(turn.interview_question_id, []).append(
+                InterviewTurnRecord(
+                    id=turn.id,
+                    sequence=turn.sequence,
+                    speaker=turn.speaker,
+                    kind=turn.kind,
+                    transcript=turn.transcript,
+                    audio_url=turn.audio_url,
+                )
+            )
+        interview_judgment = self._db.scalar(
+            select(JudgmentInterview)
+            .where(JudgmentInterview.interview_id == interview_id)
+            .order_by(
+                JudgmentInterview.created_at.desc(), JudgmentInterview.id.desc()
+            )
+            .limit(1)
+        )
+        evaluation = None
+        if interview_judgment is not None:
+            evaluation = InterviewJudgmentRecord(
+                score=interview_judgment.score,
+                summary=interview_judgment.summary,
+                model=interview_judgment.model,
+                prompt_version=interview_judgment.prompt_version,
+            )
+        return InterviewDetailRecord(
+            id=interview.id,
+            candidate_name=f"{candidate.first_name} {candidate.last_name}",
+            email=candidate.email,
+            role_name=interview.role_name,
+            interview_date=interview.started_at,
+            status=interview.status,
+            evaluation=evaluation,
+            questions=[
+                InterviewQuestionDetailRecord(
+                    id=question.id,
+                    position=question.position,
+                    text=question.text,
+                    evaluation=latest_question.get(question.id),
+                    turns=turns_by_question.get(question.id, []),
+                )
+                for question in questions
+            ],
+        )
+
 
 def get_interview_repository(db: Session = Depends(get_db)) -> InterviewRepository:
     return SQLAlchemyInterviewRepository(db)
