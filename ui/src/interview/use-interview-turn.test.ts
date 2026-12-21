@@ -4,8 +4,8 @@ import type { InterviewQuestion } from "./types";
 import { useInterviewTurn } from "./use-interview-turn";
 
 const questions: InterviewQuestion[] = [
-  { id: "second", position: 2, text: "Second question" },
-  { id: "first", position: 1, text: "First question" },
+  { id: "second", position: 2, text: "Second question", audioUrl: "/audio/second" },
+  { id: "first", position: 1, text: "First question", audioUrl: "/audio/first" },
 ];
 
 describe("useInterviewTurn", () => {

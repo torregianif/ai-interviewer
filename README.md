@@ -85,6 +85,8 @@ npm run generate
 
 Recordings are files on the `audio_data` Docker volume, mounted at `/data/audio` in the API container. PostgreSQL stores the path. The files are not in git.
 
+The interview UI plays the interviewer WAV from `audioUrl` and lip-syncs a 3D TalkingHead avatar. The sample avatar `ui/public/avatars/avatarsdk.glb` is an AvatarSDK model used for this non-commercial demo.
+
 On a host such as Railway, attach a persistent volume to the API service at `/data/audio`. The Compose volume is only for local Docker.
 
 ## Backend interview flow

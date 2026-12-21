@@ -9,21 +9,40 @@ afterEach(() => {
 });
 
 describe("AnswerControls", () => {
-  it("shows the read beat without a done button", () => {
+  it("shows the spoken-question wait without a done button", () => {
     render(
       <AnswerControls
         phase="reading"
         remainingSeconds={3}
         error={null}
         stream={null}
+        speechStatus="playing"
         onDone={noop}
         onRetry={noop}
       />,
     );
 
-    expect(screen.getByText("Recording starts in 3")).toBeTruthy();
+    expect(screen.getByText("The interviewer is asking the question")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
     expect(screen.queryByRole("img", { name: "Microphone level" })).toBeNull();
+  });
+
+  it("asks the candidate to play the question when autoplay is blocked", () => {
+    render(
+      <AnswerControls
+        phase="reading"
+        remainingSeconds={0}
+        error={null}
+        stream={null}
+        speechStatus="blocked"
+        onDone={noop}
+        onRetry={noop}
+        onPlayQuestion={noop}
+      />,
+    );
+
+    expect(screen.getByText("Press play to hear the question.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Play question" })).toBeTruthy();
   });
 
   it("shows the answer clock, the bands, and Done while recording", () => {
@@ -60,7 +79,7 @@ describe("AnswerControls", () => {
       "Allow microphone access to record your answer.",
     );
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-    expect(screen.queryByText("Recording starts in 0")).toBeNull();
+    expect(screen.queryByText("Recording starts after the question")).toBeNull();
   });
 
   it("shows a sending state without Done while the answer is uploaded", () => {

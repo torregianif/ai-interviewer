@@ -60,6 +60,7 @@ export function useAnswerUpload(
 ) {
   const mutation = useSubmitInterviewAnswer();
   const [failure, setFailure] = useState<AnswerFailure | null>(null);
+  const [nextAudioUrl, setNextAudioUrl] = useState<string | null>(null);
   const phaseRef = useRef(turn.phase);
   const turnRef = useRef(turn);
   const pending = useRef<PendingAnswer | null>(null);
@@ -99,12 +100,14 @@ export function useAnswerUpload(
         if (action === Action["next-question"]) {
           pending.current = null;
           setFailure(null);
+          setNextAudioUrl(response.nextAction.audioUrl ?? null);
           turnRef.current.advance();
           return;
         }
         if (action === Action.end) {
           pending.current = null;
           setFailure(null);
+          setNextAudioUrl(null);
           turnRef.current.end();
           return;
         }
@@ -162,6 +165,7 @@ export function useAnswerUpload(
   return {
     error: failure?.message ?? null,
     retryable: Boolean(failure?.retryable || failure?.recordAgain),
+    nextAudioUrl,
     finish,
     retry,
   };
