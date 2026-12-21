@@ -4,7 +4,9 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.models import InterviewTurn
-from test_interviews import CUSTOM_BODY, FakeQuestionGenerator, db_client, sqlite_session_factory
+from test_interviews import (
+    CUSTOM_BODY, FakeQuestionGenerator, db_client, disable_evaluation, sqlite_session_factory,
+)
 
 
 @pytest.mark.parametrize("committed", [True, False], ids=["committed", "rolled-back"])
@@ -14,6 +16,7 @@ def test_replay_preserves_one_recording_after_connection_failure_during_commit(
     monkeypatch.setenv("AUDIO_DIR", str(tmp_path))
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
+    disable_evaluation(sqlite_session_factory, interview["id"])
     question_id = interview["questions"][0]["id"]
     url = f"/interviews/{interview['id']}/questions/{question_id}/answer"
     data = {"endedBy": "button", "clientTurnId": str(uuid4()), "answerType": "normal"}
@@ -45,6 +48,7 @@ def test_failed_audio_write_can_be_retried_without_partial_turn(
     monkeypatch.setenv("AUDIO_DIR", str(tmp_path))
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
+    disable_evaluation(sqlite_session_factory, interview["id"])
     question = interview["questions"][0]["id"]
     url = f"/interviews/{interview['id']}/questions/{question}/answer"
     data = {"endedBy": "button", "clientTurnId": str(uuid4()), "answerType": "normal"}

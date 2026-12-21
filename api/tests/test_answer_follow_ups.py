@@ -5,7 +5,9 @@ from sqlalchemy import select
 
 from app.models import Interview, InterviewTurn
 from app.services.follow_up_generation import get_follow_up_generator
-from test_interviews import CUSTOM_BODY, FakeQuestionGenerator, db_client, sqlite_session_factory
+from test_interviews import (
+    CUSTOM_BODY, FakeQuestionGenerator, db_client, disable_evaluation, sqlite_session_factory,
+)
 
 
 class Generator:
@@ -31,6 +33,7 @@ def test_last_question_generates_follow_ups_before_end(
     with sqlite_session_factory() as session:
         stored = session.get(Interview, UUID(interview["id"]))
         stored.max_follow_ups = follow_up_limit
+        stored.evaluation_enabled = False
         session.commit()
     generator = Generator()
     client.app.dependency_overrides[get_follow_up_generator] = lambda: generator
@@ -70,6 +73,7 @@ def test_generator_failure_keeps_answer_retryable(sqlite_session_factory, tmp_pa
     monkeypatch.setenv("AUDIO_DIR", str(tmp_path))
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
+    disable_evaluation(sqlite_session_factory, interview["id"])
     generator = Generator()
     generator.result = failure
     client.app.dependency_overrides[get_follow_up_generator] = lambda: generator

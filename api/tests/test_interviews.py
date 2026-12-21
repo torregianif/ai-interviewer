@@ -723,12 +723,22 @@ def test_create_interview_integration_rolls_back_when_a_write_fails(
     assert row_counts(sqlite_session_factory) == (0, 0, 0)
 
 
+def disable_evaluation(
+    session_factory: sessionmaker[Session], interview_id: str
+) -> None:
+    """Switch an interview to the legacy audio-only flow for transport/commit tests."""
+    with session_factory() as session:
+        session.get(Interview, UUID(interview_id)).evaluation_enabled = False
+        session.commit()
+
+
 def test_submit_answer_advances_once_and_replays(sqlite_session_factory, tmp_path, monkeypatch):
     from app.models import InterviewTurn
 
     monkeypatch.setenv("AUDIO_DIR", str(tmp_path))
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
+    disable_evaluation(sqlite_session_factory, interview["id"])
     first, second = interview["questions"]
     base = f"/interviews/{interview['id']}/questions"
     key = str(uuid4())
@@ -763,6 +773,7 @@ def test_answer_accepts_pending_follow_up(sqlite_session_factory, monkeypatch, t
     monkeypatch.setenv("AUDIO_DIR", str(tmp_path))
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
+    disable_evaluation(sqlite_session_factory, interview["id"])
     first, second = interview["questions"]
     with sqlite_session_factory() as session:
         for sequence, speaker, kind in [(1, "candidate", "answer"), (2, "interviewer", "follow_up_question")]:

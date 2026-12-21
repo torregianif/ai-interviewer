@@ -97,7 +97,7 @@ Processing is synchronous. An answer advances the interview only after its recor
 
 `GET /interviews/{interviewId}/results` returns the interview status, ordered questions, candidate transcripts, question evaluations, and final evaluation. Unanswered questions have empty `answers` and a null `evaluation`; the overall `evaluation` stays null until completion. Question and interview evaluations include `score`, `summary`, `model`, and `promptVersion`.
 
-The complete evaluated flow currently covers predefined roles only. Custom roles keep their placeholder questions and audio-only submission behavior; their evaluations remain null. Automatic follow-ups and speech synthesis are not integrated.
+The complete evaluated flow covers both predefined roles and custom roles (whose generated questions include rubrics). Interviews created before the evaluation-mode migration keep their audio-only behavior. Automatic follow-ups are not integrated yet.
 
 See [Run the backend interview flow](api/README.md) for Ollama setup, API requests, and retry behavior.
 

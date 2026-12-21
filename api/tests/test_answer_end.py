@@ -6,7 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Interview, InterviewTurn
-from test_interviews import CUSTOM_BODY, FakeQuestionGenerator, db_client, sqlite_session_factory
+from test_interviews import (
+    CUSTOM_BODY, FakeQuestionGenerator, db_client, disable_evaluation, sqlite_session_factory,
+)
 
 
 @pytest.mark.parametrize("answer_type", ["normal", "follow_up_answer"])
@@ -17,6 +19,7 @@ def test_end_is_atomic_and_replayable(
     monkeypatch.setenv("AUDIO_DIR", str(tmp_path))
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
+    disable_evaluation(sqlite_session_factory, interview["id"])
     first, last = interview["questions"]
     form = {"endedBy": "timer", "clientTurnId": str(uuid4()), "answerType": "normal"}
     files = {"audio": ("a.webm", b"recording", "audio/webm")}
@@ -83,6 +86,7 @@ def test_replay_supports_legacy_action(sqlite_session_factory, tmp_path, monkeyp
     monkeypatch.setenv("AUDIO_DIR", str(tmp_path))
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
+    disable_evaluation(sqlite_session_factory, interview["id"])
     files = {"audio": ("a.webm", b"recording", "audio/webm")}
     for question in interview["questions"][:2 if final else 1]:
         form = {"endedBy": "button", "clientTurnId": str(uuid4()), "answerType": "normal"}
