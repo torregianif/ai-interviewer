@@ -91,6 +91,20 @@ def test_request_uses_same_model_endpoint_and_custom_output_limit(
     }
 
 
+def test_request_captures_ollama_usage_without_coercing_invalid_fields(monkeypatch):
+    monkeypatch.setattr(service, "urlopen", Mock(return_value=_response({
+        "model": "test-model", "message": {"content": "{}"},
+        "prompt_eval_count": 200, "eval_count": 30, "eval_duration": 900,
+        "load_duration": True, "prompt_eval_duration": -1,
+    })))
+    telemetry = service.request_structured_output(MESSAGES, SCHEMA).telemetry
+    assert telemetry["prompt_eval_count"] == 200
+    assert telemetry["eval_count"] == 30
+    assert telemetry["eval_duration"] == 900
+    assert "load_duration" not in telemetry
+    assert "prompt_eval_duration" not in telemetry
+
+
 @pytest.mark.parametrize(
     ("name", "value"),
     [

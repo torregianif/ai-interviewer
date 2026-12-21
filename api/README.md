@@ -4,27 +4,19 @@ Use a predefined role to test audio upload, transcription, question evaluation, 
 
 ## Start the services
 
-Ollama can run either on the host machine or as an optional Docker
-Compose service. Both configurations use the same evaluation model.
-
-For setup instructions, see [Ollama Setup](../README.md#ollama-setup).
-
-The commands below use the default host-based Ollama configuration.
-
-Install Ollama on the host and start it so the API container can reach it. If Ollama is already running, configure that service to accept connections from the container instead of starting a second instance.
+Compose starts Ollama, downloads the configured model if it is not already in
+the persistent model volume, applies the database migrations, and seeds the
+question bank before starting the API:
 
 ```bash
-OLLAMA_HOST=0.0.0.0:11434 ollama serve
-```
-
-In a second terminal, download the model and start the application from the repository root:
-
-```bash
-ollama pull qwen2.5:3b
 docker compose up --build
 ```
 
-Compose applies the existing migrations and seeds the question bank. It connects the API to Ollama at `http://host.docker.internal:11434`. Override `EVALUATION_BASE_URL` and `EVALUATION_MODEL` if the service or model differs. The API also receives `EVALUATION_TEMPERATURE`, `EVALUATION_NUM_CTX`, and `EVALUATION_NUM_PREDICT`.
+The first run may take several minutes while `qwen2.5:3b` downloads. Compose
+connects the API to Ollama at `http://ollama:11434`. Override
+`EVALUATION_BASE_URL` and `EVALUATION_MODEL` if the service or model differs.
+The API also receives `EVALUATION_TEMPERATURE`, `EVALUATION_NUM_CTX`, and
+`EVALUATION_NUM_PREDICT`.
 
 Whisper runs on CPU using the `base` model by default. The first answer downloads its model; the `speech_models` Docker volume preserves that cache. Set `SPEECH_WHISPER_MODEL` to choose another model. Export `SPEECH_LANGUAGE=es` or `SPEECH_LANGUAGE=en` before starting Compose to select a language, or leave it unset for automatic detection.
 
@@ -83,7 +75,18 @@ The required question set is the snapshot stored when the interview was created,
 
 Final scoring follows the evaluation module's existing equal-weight policy. The backend saves all judgments, including model and prompt metadata, and marks completion only after the summary succeeds. The audio is saved atomically before inference and retained on model or database failure. Turn and judgment writes remain transactional. A retry after a lost commit acknowledgement preserves the confirmed recording and stored response.
 
-Custom-role generation, automatic follow-ups, speech synthesis, and real metrics remain outside this flow. Interviews created before the evaluation-mode migration finish with the original audio-only behavior. Their evaluations remain null. Create a new bank interview to test scoring.
+Custom-role generation, automatic follow-ups, and speech synthesis remain outside this flow. Interviews created before the evaluation-mode migration finish with the original audio-only behavior. Their evaluations remain null. Create a new bank interview to test scoring.
+
+## Evaluation metrics
+
+- `GET /interviews/{interviewId}/metrics` returns interview totals, answer groups, and separate final-summary evaluations. Interview totals include both question and final-summary evaluations. Evaluation latency sums the duration of each evaluation, including retries, and excludes transcription and upload time.
+- `GET /interviews/{interviewId}/metrics/evaluations/{evaluationId}` returns the evaluation's ordered attempts, per-message and user-field token estimates, configuration, provider counters and timings, and validation outcomes. It works for failed submissions that never created an answer turn.
+
+Question evaluation runs once the question closes. If there are follow-up answers, the same evaluation covers their combined transcripts and the drill-down identifies the contributing turns. An idempotent replay adds no metrics. A resubmission that reruns inference adds a new evaluation under the same answer group.
+
+Ollama supplies the prompt and generated-token totals. Component sizes use an approximate UTF-8 byte-based count. The signed difference from Ollama's prompt count also reflects estimation error and cannot isolate template overhead. Schema hashes, inference settings, and token counts are collected without retaining prompt or completion text. Full token and cost totals are null if incomplete. The observed subtotals and coverage counters indicate what was measured.
+
+Optional local chargeback rates are set on the API process through `EVALUATION_TOKEN_PRICING_JSON`, keyed by model. For example, `{"qwen2.5:3b":{"version":"internal-v1","inputUsdPerMillion":"0.10","outputUsdPerMillion":"0.30"}}` sets illustrative USD rates per million tokens. Without a rate, estimated cost is null. Metrics begin after the migration and instrumentation are deployed.
 
 Whisper, follow-up generation, and Ollama run after the database read transaction is released. Before saving, the backend locks the interview again and verifies both the submission key and the full interview inputs. Concurrent identical requests can repeat inference, but persist a single response. A competing answer that changes the interview causes the stale submission to return a conflict.
 

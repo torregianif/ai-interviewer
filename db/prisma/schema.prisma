@@ -56,6 +56,7 @@ model Interview {
   questions         InterviewQuestion[]
   judgments         JudgmentInterview[]
   metrics           Metric[]
+  evaluationMetrics EvaluationMetric[]
 
   @@map("interview")
 }
@@ -70,6 +71,7 @@ model InterviewQuestion {
   interview      Interview          @relation(fields: [interviewId], references: [id])
   turns          InterviewTurn[]
   judgments      JudgmentQuestion[]
+  evaluationMetrics EvaluationMetric[]
 
   @@index([interviewId, position, id], map: "interview_question_interview_position_idx")
   @@map("interview_question")
@@ -144,4 +146,36 @@ model Metric {
   interview     Interview? @relation(fields: [interviewId], references: [id])
 
   @@map("metric")
+}
+
+model EvaluationMetric {
+  id             String                    @id @db.Uuid
+  interviewId    String                    @map("interview_id") @db.Uuid
+  questionId     String                    @map("question_id") @db.Uuid
+  clientTurnId   String                    @map("client_turn_id") @db.Uuid
+  audioSha256    String                    @map("audio_sha256")
+  priorTurnIds   Json                      @map("prior_turn_ids") @db.Json
+  operation      String
+  status         String
+  elapsedUs      BigInt                    @map("elapsed_us")
+  promptVersion  String?                   @map("prompt_version")
+  inputErrorCode String?                   @map("input_error_code")
+  createdAt      DateTime                  @map("created_at") @db.Timestamptz(6)
+  interview      Interview                 @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  question       InterviewQuestion         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  attempts       EvaluationAttemptMetric[]
+
+  @@index([interviewId, createdAt, id], map: "evaluation_metric_interview_created_idx")
+  @@index([interviewId, clientTurnId], map: "evaluation_metric_submission_idx")
+  @@map("evaluation_metric")
+}
+
+model EvaluationAttemptMetric {
+  evaluationId String           @map("evaluation_id") @db.Uuid
+  number       Int
+  detail       Json             @db.Json
+  evaluation   EvaluationMetric @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+
+  @@id([evaluationId, number])
+  @@map("evaluation_attempt_metric")
 }
