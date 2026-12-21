@@ -20,6 +20,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ErrorResponse,
+  EvaluationDetail,
+  InterviewMetrics,
   MetricsResponse
 } from '.././models';
 
@@ -112,6 +115,197 @@ export function useGetMetrics<TData = Awaited<ReturnType<typeof getMetrics>>, TE
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMetricsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Get Interview Metrics
+ */
+export const getInterviewMetrics = (
+    interviewId: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<InterviewMetrics>(
+      {url: `/interviews/${interviewId}/metrics`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetInterviewMetricsQueryKey = (interviewId?: string,) => {
+    return [
+    `/interviews/${interviewId}/metrics`
+    ] as const;
+    }
+
+    
+export const getGetInterviewMetricsQueryOptions = <TData = Awaited<ReturnType<typeof getInterviewMetrics>>, TError = ErrorType<ErrorResponse>>(interviewId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewMetrics>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInterviewMetricsQueryKey(interviewId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInterviewMetrics>>> = ({ signal }) => getInterviewMetrics(interviewId, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(interviewId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInterviewMetrics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInterviewMetricsQueryResult = NonNullable<Awaited<ReturnType<typeof getInterviewMetrics>>>
+export type GetInterviewMetricsQueryError = ErrorType<ErrorResponse>
+
+
+export function useGetInterviewMetrics<TData = Awaited<ReturnType<typeof getInterviewMetrics>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewMetrics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInterviewMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getInterviewMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInterviewMetrics<TData = Awaited<ReturnType<typeof getInterviewMetrics>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewMetrics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInterviewMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getInterviewMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInterviewMetrics<TData = Awaited<ReturnType<typeof getInterviewMetrics>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewMetrics>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Interview Metrics
+ */
+
+export function useGetInterviewMetrics<TData = Awaited<ReturnType<typeof getInterviewMetrics>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewMetrics>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetInterviewMetricsQueryOptions(interviewId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Get Interview Evaluation Metrics
+ */
+export const getInterviewEvaluationMetrics = (
+    interviewId: string,
+    evaluationId: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<EvaluationDetail>(
+      {url: `/interviews/${interviewId}/metrics/evaluations/${evaluationId}`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetInterviewEvaluationMetricsQueryKey = (interviewId?: string,
+    evaluationId?: string,) => {
+    return [
+    `/interviews/${interviewId}/metrics/evaluations/${evaluationId}`
+    ] as const;
+    }
+
+    
+export const getGetInterviewEvaluationMetricsQueryOptions = <TData = Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError = ErrorType<ErrorResponse>>(interviewId: string,
+    evaluationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInterviewEvaluationMetricsQueryKey(interviewId,evaluationId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>> = ({ signal }) => getInterviewEvaluationMetrics(interviewId,evaluationId, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(interviewId && evaluationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInterviewEvaluationMetricsQueryResult = NonNullable<Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>>
+export type GetInterviewEvaluationMetricsQueryError = ErrorType<ErrorResponse>
+
+
+export function useGetInterviewEvaluationMetrics<TData = Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    evaluationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInterviewEvaluationMetrics<TData = Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    evaluationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInterviewEvaluationMetrics<TData = Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    evaluationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Interview Evaluation Metrics
+ */
+
+export function useGetInterviewEvaluationMetrics<TData = Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError = ErrorType<ErrorResponse>>(
+ interviewId: string,
+    evaluationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewEvaluationMetrics>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetInterviewEvaluationMetricsQueryOptions(interviewId,evaluationId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
