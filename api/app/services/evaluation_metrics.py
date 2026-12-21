@@ -102,7 +102,7 @@ def record_evaluation(
             if code in INPUT_ERROR_CODES:
                 status = "input_failed"
                 input_error_code = code
-            elif code in {"QUESTION_EVALUATION_FAILED", "INTERVIEW_EVALUATION_FAILED"}:
+            elif code in {"QUESTION_EVALUATION_FAILED", "INTERVIEW_EVALUATION_FAILED", "FOLLOW_UP_GENERATION_FAILED"}:
                 last = trace.attempts[-1]["status"] if trace.attempts else None
                 status = "validation_failed" if last == "validation_failed" else "provider_failed"
             else:

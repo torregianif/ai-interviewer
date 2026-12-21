@@ -98,7 +98,7 @@ class AccuracyRun:
     total: int
 
 
-def _validate_question_input(
+def validate_question_input(
     question: str,
     rubric: str,
     answers: list[str],
@@ -138,7 +138,7 @@ def evaluate_question(
 ) -> QuestionJudgment:
     """Evaluate candidate answers using an LLM as a judge."""
 
-    _validate_question_input(question, rubric, answers)
+    validate_question_input(question, rubric, answers)
 
     messages = build_question_messages(
         question=question,

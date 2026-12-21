@@ -33,8 +33,9 @@ export function useInterviewSession(
   heardRef.current = heardId;
 
   const ordered = useMemo(() => orderedQuestions(questions), [questions]);
-  const spokenUrl = upload.nextAudioUrl ?? current?.audioUrl;
-  const shouldSpeak = Boolean(admitted && phase === "reading" && current && heardId !== current.id && !error);
+  const promptId = upload.followUp?.turnId ?? current?.id;
+  const spokenUrl = upload.nextAudioUrl ?? (upload.followUp ? undefined : current?.audioUrl);
+  const shouldSpeak = Boolean(admitted && spokenUrl && phase === "reading" && current && heardId !== promptId && !error);
   const speech = useInterviewerAudio({
     audioUrl: spokenUrl,
     enabled: shouldSpeak,
@@ -62,15 +63,15 @@ export function useInterviewSession(
   }, [shouldSpeak, speech.playId, speech.wav]);
 
   useEffect(() => {
-    if (phase !== "reading" || error || !current) return;
-    if (heardRef.current === current.id) void beginRecording();
-  }, [beginRecording, current, error, phase, heardId]);
+    if (!admitted || phase !== "reading" || error || !current) return;
+    if (!spokenUrl || heardRef.current === promptId) void beginRecording();
+  }, [admitted, beginRecording, current, error, phase, heardId, promptId, spokenUrl]);
 
   const onSpeechEnded = useCallback(() => {
-    if (!current) return;
+    if (!promptId) return;
     speech.markEnded();
-    setHeardId(current.id);
-  }, [current, speech]);
+    setHeardId(promptId);
+  }, [promptId, speech]);
 
   const onElapsed = useCallback(() => {
     if (phaseRef.current === "recording" && !errorRef.current) {
@@ -86,7 +87,7 @@ export function useInterviewSession(
 
   return {
     phase,
-    current,
+    current: current && upload.followUp ? { ...current, text: upload.followUp.text } : current,
     turnNumber,
     total,
     recorder,

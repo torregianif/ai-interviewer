@@ -13,9 +13,9 @@ class Generator:
         self.calls = 0
         self.result = "Could you explain further?"
 
-    def generate(self, question, rubric, previous_turns, audio):
+    def generate(self, question, rubric, answers, judgment, remaining):
         self.calls += 1
-        assert audio.read() == b"recording"
+        assert remaining > 0
         if isinstance(self.result, Exception):
             raise self.result
         return self.result

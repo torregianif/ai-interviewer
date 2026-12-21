@@ -61,6 +61,7 @@ export function useAnswerUpload(
   const mutation = useSubmitInterviewAnswer();
   const [failure, setFailure] = useState<AnswerFailure | null>(null);
   const [nextAudioUrl, setNextAudioUrl] = useState<string | null>(null);
+  const [followUp, setFollowUp] = useState<{ turnId: string; text: string } | null>(null);
   const phaseRef = useRef(turn.phase);
   const turnRef = useRef(turn);
   const pending = useRef<PendingAnswer | null>(null);
@@ -92,15 +93,24 @@ export function useAnswerUpload(
             audio: recordedAudio(take.audio),
             endedBy: take.endedBy,
             clientTurnId: take.clientTurnId,
-            answerType: BodySubmitInterviewAnswerAnswerType.normal,
+            answerType: followUp ? BodySubmitInterviewAnswerAnswerType.follow_up_answer : BodySubmitInterviewAnswerAnswerType.normal,
           },
         });
         if (!mounted.current || phaseRef.current !== "submitting") return;
         const action = response.nextAction.action;
+        if (action === Action.followup && response.nextAction.question?.trim()) {
+          pending.current = null;
+          setFailure(null);
+          setNextAudioUrl(response.nextAction.audioUrl ?? null);
+          setFollowUp({ turnId: response.turnId, text: response.nextAction.question });
+          turnRef.current.abandon();
+          return;
+        }
         if (action === Action["next-question"]) {
           pending.current = null;
           setFailure(null);
           setNextAudioUrl(response.nextAction.audioUrl ?? null);
+          setFollowUp(null);
           turnRef.current.advance();
           return;
         }
@@ -119,7 +129,7 @@ export function useAnswerUpload(
         turnRef.current.reject();
       }
     },
-    [interviewId],
+    [interviewId, followUp],
   );
 
   const finish = useCallback(
@@ -165,6 +175,7 @@ export function useAnswerUpload(
   return {
     error: failure?.message ?? null,
     retryable: Boolean(failure?.retryable || failure?.recordAgain),
+    followUp,
     nextAudioUrl,
     finish,
     retry,
