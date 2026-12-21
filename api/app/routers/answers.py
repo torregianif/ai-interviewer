@@ -91,6 +91,30 @@ def save_recording(path: Path, audio: UploadFile) -> None:
                 audio.file.seek(0)
 
 
+def _has_audio_only_custom_history(db: Session, interview_id: UUID) -> bool:
+    """Return True for pre-deploy custom interviews that already stored audio-only answers."""
+    has_untranscribed_answer = db.scalar(
+        select(InterviewTurn.id)
+        .join(InterviewQuestion)
+        .where(
+            InterviewQuestion.interview_id == interview_id,
+            InterviewTurn.speaker == "candidate",
+            InterviewTurn.kind.in_(("answer", "follow_up_answer")),
+            InterviewTurn.transcript.is_(None),
+        )
+        .limit(1)
+    ) is not None
+    if not has_untranscribed_answer:
+        return False
+    has_any_judgment = db.scalar(
+        select(JudgmentQuestion.id)
+        .join(InterviewQuestion)
+        .where(InterviewQuestion.interview_id == interview_id)
+        .limit(1)
+    ) is not None
+    return not has_any_judgment
+
+
 @router.post(
     "/{interviewId}/questions/{questionId}/answer",
     status_code=201,
@@ -147,7 +171,10 @@ def submit_answer(
     filename = f"{interviewId}-{clientTurnId}-{digest}{extension}"
     path = directory / filename
     save_recording(path, audio)
-    evaluate_answers = interview.evaluation_enabled
+    evaluate_answers = interview.evaluation_enabled and not (
+        interview.source == "generated"
+        and _has_audio_only_custom_history(db, interviewId)
+    )
     previous_judgments = []
     summary_prior_turn_ids = []
     readiness_error = None

@@ -433,6 +433,51 @@ def test_custom_interview_question_without_rubric_returns_409(flow):
     flow.question_provider.assert_not_called()
 
 
+def test_in_flight_audio_only_custom_interview_completes_without_evaluation(flow):
+    """A custom interview with Q1 answered pre-deploy (audio-only) finishes cleanly."""
+    custom = flow.client.post("/interviews", json=CUSTOM_BODY).json()
+    first_id = UUID(custom["questions"][0]["id"])
+    second_id = custom["questions"][1]["id"]
+    with flow.sessions() as session:
+        # Simulate Q1 stored under the old audio-only flow while evaluation_enabled=True.
+        session.add(
+            InterviewTurn(
+                id=uuid4(),
+                interview_question_id=first_id,
+                sequence=1,
+                speaker="candidate",
+                kind="answer",
+                client_turn_id=uuid4(),
+                ended_by="button",
+                transcript=None,
+                audio_url="pre-deploy-q1.webm",
+                next_action="next-question",
+                next_question=custom["questions"][1]["text"],
+            )
+        )
+        session.commit()
+
+    response = flow.client.post(
+        f"/interviews/{custom['id']}/questions/{second_id}/answer",
+        data=form(),
+        files=FILES,
+    )
+    assert response.status_code == 201
+    assert response.json()["nextAction"] == {
+        "action": "end",
+        "question": None,
+        "audioUrl": None,
+    }
+    payload = flow.client.get(f"/interviews/{custom['id']}/results").json()
+    assert payload["source"] == "generated"
+    assert payload["status"] == "completed"
+    assert payload["evaluation"] is None
+    assert all(q["evaluation"] is None for q in payload["questions"])
+    flow.transcribe.assert_not_called()
+    flow.question_provider.assert_not_called()
+    flow.summary_provider.assert_not_called()
+
+
 def test_results_contract_is_in_openapi(flow):
     schema = flow.client.app.openapi()
     operation = schema["paths"]["/interviews/{interviewId}/results"]["get"]
