@@ -1,4 +1,5 @@
 import { useGetInterview } from "../api/generated/interviews/interviews";
+import { ReviewerNav } from "../metrics/ReviewerNav";
 import { QuestionReview } from "./QuestionReview";
 import { DASHBOARD_LIST_PATH } from "./route";
 import {
@@ -16,7 +17,8 @@ export function DashboardDetailPage({ interviewId }: DashboardDetailPageProps) {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-6 py-10 text-ink">
-      <p className="text-sm font-medium text-muted">
+      <ReviewerNav current="interviews" />
+      <p className="mt-4 text-sm font-medium text-muted">
         <a className="text-accent underline-offset-2 hover:underline" href={DASHBOARD_LIST_PATH}>
           Back to interviews
         </a>

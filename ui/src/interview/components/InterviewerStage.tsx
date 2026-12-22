@@ -74,7 +74,6 @@ export const InterviewerStage = memo(function InterviewerStage({
         >
           {question.text}
         </h1>
-        <p className="mt-2 text-xs text-muted">Avatar by AvatarSDK, used for this demo.</p>
       </div>
     </section>
   );

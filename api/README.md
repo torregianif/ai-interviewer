@@ -15,8 +15,8 @@ docker compose up --build
 The first run may take several minutes while `qwen2.5:3b` downloads. Compose
 connects the API to Ollama at `http://ollama:11434`. Override
 `EVALUATION_BASE_URL` and `EVALUATION_MODEL` if the service or model differs.
-The API also receives `EVALUATION_TEMPERATURE`, `EVALUATION_NUM_CTX`, and
-`EVALUATION_NUM_PREDICT`.
+The API also receives `EVALUATION_TEMPERATURE`, `EVALUATION_NUM_CTX`,
+`EVALUATION_NUM_PREDICT`, and `EVALUATION_TOKEN_PRICING_JSON`.
 
 Whisper runs on CPU using the `base` model by default. The first answer downloads its model; the `speech_models` Docker volume preserves that cache. Set `SPEECH_WHISPER_MODEL` to choose another model. Export `SPEECH_LANGUAGE=es` or `SPEECH_LANGUAGE=en` before starting Compose to select a language, or leave it unset for automatic detection.
 
@@ -86,7 +86,7 @@ Question evaluation runs once the question closes. If there are follow-up answer
 
 Ollama supplies the prompt and generated-token totals. Component sizes use an approximate UTF-8 byte-based count. The signed difference from Ollama's prompt count also reflects estimation error and cannot isolate template overhead. Schema hashes, inference settings, and token counts are collected without retaining prompt or completion text. Full token and cost totals are null if incomplete. The observed subtotals and coverage counters indicate what was measured.
 
-Optional local chargeback rates are set on the API process through `EVALUATION_TOKEN_PRICING_JSON`, keyed by model. For example, `{"qwen2.5:3b":{"version":"internal-v1","inputUsdPerMillion":"0.10","outputUsdPerMillion":"0.30"}}` sets illustrative USD rates per million tokens. Without a rate, estimated cost is null. Metrics begin after the migration and instrumentation are deployed.
+Local chargeback rates are set on the API process through `EVALUATION_TOKEN_PRICING_JSON`, keyed by model. Compose forwards that variable and defaults to `{"qwen2.5:3b":{"version":"internal-v1","inputUsdPerMillion":"0.10","outputUsdPerMillion":"0.30"}}`, illustrative USD rates per million tokens. Without a matching rate, estimated cost is null. Cost is written when the attempt is saved, so recreate the API after changing rates and run a new interview to measure cost. Metrics begin after the migration and instrumentation are deployed.
 
 Whisper, follow-up generation, and Ollama run after the database read transaction is released. Before saving, the backend locks the interview again and verifies both the submission key and the full interview inputs. Concurrent identical requests can repeat inference, but persist a single response. A competing answer that changes the interview causes the stale submission to return a conflict.
 

@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { useListInterviews } from "../api/generated/interviews/interviews";
 import type { InterviewListItem } from "../api/generated/models";
+import { ReviewerNav } from "../metrics/ReviewerNav";
 import { dashboardDetailPath } from "./route";
 import { formatInterviewDate, formatInterviewScore } from "./format";
 
@@ -33,6 +34,7 @@ export function DashboardListPage() {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-6 py-10 text-ink">
+      <ReviewerNav current="interviews" />
       <h1 className="mt-3 font-display text-4xl leading-tight font-medium tracking-tight">
         Interviews
       </h1>

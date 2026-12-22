@@ -53,10 +53,19 @@ The evaluation model and endpoint can be configured through:
 
 - `EVALUATION_BASE_URL`
 - `EVALUATION_MODEL`
+- `EVALUATION_TOKEN_PRICING_JSON`
 
 The default evaluation model is `qwen2.5:3b`.
 
 Model overrides use the same Evaluation module, prompts, and scoring contracts.
+
+Compose forwards `EVALUATION_TOKEN_PRICING_JSON` to the API. The default is illustrative USD rates per million tokens for `qwen2.5:3b`:
+
+```json
+{"qwen2.5:3b":{"version":"internal-v1","inputUsdPerMillion":"0.10","outputUsdPerMillion":"0.30"}}
+```
+
+Override that variable to use other rates. Cost is stored when each evaluation attempt is saved. Interviews recorded before pricing was available keep a null cost. Recreate the API after changing the rates, then run a new interview.
 
 ## OpenAPI and Orval
 
@@ -110,6 +119,8 @@ See [Run the backend interview flow](api/README.md) for Ollama setup, API reques
 ## Metrics
 
 `GET /metrics` returns latency, cost, and the latest accuracy run. Accuracy is the evaluation module's agreement with its labeled answer set. The stub reports 12 of 15.
+
+The reviewer dashboard at `/metrics` shows that accuracy run plus live evaluation latency, tokens, cost, and reliability from `GET /interviews/{interviewId}/metrics`. Estimated cost uses `EVALUATION_TOKEN_PRICING_JSON` and appears on evaluations recorded after those rates are available.
 
 ## Module tests
 
