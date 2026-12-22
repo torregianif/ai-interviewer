@@ -59,13 +59,13 @@ The default evaluation model is `qwen2.5:3b`.
 
 Model overrides use the same Evaluation module, prompts, and scoring contracts.
 
-`EVALUATION_TOKEN_PRICING_JSON` is optional. Compose forwards it to the API and defaults to `{}`. Without a rate, estimated cost stays null. Set illustrative USD rates per million tokens before starting Compose, then recreate the API:
+Compose forwards `EVALUATION_TOKEN_PRICING_JSON` to the API. The default is illustrative USD rates per million tokens for `qwen2.5:3b`:
 
-```bash
-EVALUATION_TOKEN_PRICING_JSON='{"qwen2.5:3b":{"version":"internal-v1","inputUsdPerMillion":"0.10","outputUsdPerMillion":"0.30"}}' docker compose up -d --no-deps api
+```json
+{"qwen2.5:3b":{"version":"internal-v1","inputUsdPerMillion":"0.10","outputUsdPerMillion":"0.30"}}
 ```
 
-Cost is stored when each evaluation attempt is saved. Interviews recorded before pricing was set keep a null cost. Run a new interview after the API picks up the rates.
+Override that variable to use other rates. Cost is stored when each evaluation attempt is saved. Interviews recorded before pricing was available keep a null cost. Recreate the API after changing the rates, then run a new interview.
 
 ## OpenAPI and Orval
 
@@ -120,7 +120,7 @@ See [Run the backend interview flow](api/README.md) for Ollama setup, API reques
 
 `GET /metrics` returns latency, cost, and the latest accuracy run. Accuracy is the evaluation module's agreement with its labeled answer set. The stub reports 12 of 15.
 
-The reviewer dashboard at `/metrics` shows that accuracy run plus live evaluation latency, tokens, cost, and reliability from `GET /interviews/{interviewId}/metrics`. Estimated cost appears only after `EVALUATION_TOKEN_PRICING_JSON` is set and a new evaluation is recorded.
+The reviewer dashboard at `/metrics` shows that accuracy run plus live evaluation latency, tokens, cost, and reliability from `GET /interviews/{interviewId}/metrics`. Estimated cost uses `EVALUATION_TOKEN_PRICING_JSON` and appears on evaluations recorded after those rates are available.
 
 ## Module tests
 
