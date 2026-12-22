@@ -17,6 +17,16 @@ vi.mock("./dashboard/DashboardDetailPage", () => ({
   ),
 }));
 
+vi.mock("./metrics/MetricsOverviewPage", () => ({
+  MetricsOverviewPage: () => <h1>Evaluation metrics</h1>,
+}));
+
+vi.mock("./metrics/InterviewMetricsPage", () => ({
+  InterviewMetricsPage: ({ interviewId }: { interviewId: string }) => (
+    <h1>Interview metrics {interviewId}</h1>
+  ),
+}));
+
 function renderApp(pathname: string) {
   window.history.pushState({}, "", pathname);
   const client = new QueryClient({
@@ -48,5 +58,15 @@ describe("App", () => {
   it("shows one interview on /dashboard/:interviewId", () => {
     renderApp("/dashboard/interview-1");
     expect(screen.getByRole("heading", { name: "Interview interview-1" })).toBeTruthy();
+  });
+
+  it("shows the metrics overview on /metrics", () => {
+    renderApp("/metrics");
+    expect(screen.getByRole("heading", { name: "Evaluation metrics" })).toBeTruthy();
+  });
+
+  it("shows interview metrics on /metrics/:interviewId", () => {
+    renderApp("/metrics/interview-1");
+    expect(screen.getByRole("heading", { name: "Interview metrics interview-1" })).toBeTruthy();
   });
 });
