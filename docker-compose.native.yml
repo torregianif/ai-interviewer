@@ -1,0 +1,27 @@
+# Optional overlay. Docker Desktop provides host.docker.internal on macOS and Windows.
+services:
+  ollama:
+    profiles: [container-ollama]
+  ollama-init:
+    profiles: [container-ollama]
+
+  api:
+    depends_on: !override
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      EVALUATION_BASE_URL: http://${NATIVE_OLLAMA_HOST:-host.docker.internal}:11434
+      EVALUATION_KEEP_ALIVE_MINUTES: "${NATIVE_OLLAMA_KEEP_ALIVE_MINUTES:-60}"
+    # Warm once per container start, outside Uvicorn's reload loop. Preserve the base command.
+    entrypoint: ["sh", "-ec", 'python -Bu -m app.warmup && exec "$$@"', "native-ollama"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 4m
+
+  ui:
+    depends_on:
+      api:
+        condition: service_healthy
