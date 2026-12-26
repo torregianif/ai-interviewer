@@ -119,6 +119,11 @@ def request_structured_output(
         "stream": False,
         "options": _inference_options(num_predict),
     }
+    # Renew on each chat request. Leave the server policy untouched unless configured.
+    if "EVALUATION_KEEP_ALIVE_MINUTES" in os.environ:
+        minutes = _positive_int_env("EVALUATION_KEEP_ALIVE_MINUTES", 60)
+        payload["keep_alive"] = f"{minutes}m"
+
     telemetry = {
         "requestedModel": model,
         "options": payload["options"],
