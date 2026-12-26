@@ -47,6 +47,59 @@ docker compose exec ollama ollama list
 
 On macOS, containerized Ollama may be slower than the native installation due to differences in hardware acceleration.
 
+### Optional demo mode with native Ollama
+
+Use Docker Compose 2.24.4 or newer. Start [Ollama](https://ollama.com/download)
+on the host and check `ollama list`. If needed, run `ollama pull qwen2.5:3b`
+once on the host. The Docker model volume is separate. If you set
+`EVALUATION_MODEL`, install that model instead.
+
+From the repository root, start the usual app with the native overlay.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.native.yml up --build
+```
+
+Wait for `Warm-up complete` and Vite to start, then open http://localhost:5173.
+The API runs one synthetic question through the real scoring prompt before
+serving traffic. It checks the model is in memory and discards the result.
+This creates no interview, recordings or stored metrics. The UI, migrations,
+volumes and scoring rules stay the same. Switch modes between interviews.
+
+- Docker Desktop uses `host.docker.internal:11434`. On Linux Engine, set
+  `NATIVE_OLLAMA_HOST` to a private host address that Ollama listens on and
+  Docker can reach on port 11434. Keep the service off public interfaces.
+- This mode skips the Docker model pull and uses the host even if the old
+  Ollama container is still running. If warm-up fails, check the API logs
+  and host Ollama, then rerun the startup command.
+- In native mode each chat request asks Ollama to keep the model in memory
+  for 60 minutes. Set `NATIVE_OLLAMA_KEEP_ALIVE_MINUTES` to a positive whole
+  number before starting Compose to change this. Check `ollama ps` on the
+  host after warm-up. The model uses memory while idle. Prompt cache reuse
+  is not guaranteed. The standard Compose configuration keeps Ollama's defaults.
+- Warm-up runs once per API container start. If the app is already running
+  or has been idle, refresh it just before the demo from another terminal.
+
+```bash
+docker compose exec -T api python -m app.warmup
+```
+
+To compare modes, run the refresh above followed by this probe in each
+mode. It scores a second synthetic question. Keep the model and settings fixed.
+
+```bash
+docker compose exec -T api python -m app.warmup --probe
+```
+
+Compare the printed endpoint, P1 scoring time, attempts, cached prompt tokens
+and output length. Missing counters show as `n/a`. For end-to-end latency,
+use the same predefined role and answers and time **Done** to the next
+question separately from follow-ups and final results. Speech, custom
+question generation and summaries have their own latency.
+
+To return to Docker Ollama, stop the foreground stack with Ctrl+C and run
+`docker compose up --build`. Keep the volumes.
+
 ### Configuration
 
 The evaluation model and endpoint can be configured through:
