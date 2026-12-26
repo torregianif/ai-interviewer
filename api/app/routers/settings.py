@@ -13,8 +13,8 @@ from app.repositories.settings import (
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
-# Accepted ranges for PATCH /settings. A custom role yields at most 10
-# competencies with one question each, so 10 questions is the ceiling.
+# Accepted ranges for PATCH /settings. Predefined interviews copy at most this
+# many bank questions. Custom interviews always generate 3 questions.
 QUESTION_LIMIT_MIN, QUESTION_LIMIT_MAX = 1, 10
 ANSWER_TIME_SECONDS_MIN, ANSWER_TIME_SECONDS_MAX = 15, 600
 MAX_FOLLOW_UPS_MIN, MAX_FOLLOW_UPS_MAX = 0, 3

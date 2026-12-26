@@ -284,17 +284,19 @@ def test_create_interview_with_custom_role_allows_no_skills() -> None:
     assert generator.calls == [("Plumber", [], 3)]
 
 
-def test_create_interview_caps_custom_role_questions_at_ten() -> None:
+def test_create_interview_always_generates_three_custom_role_questions() -> None:
+    repository = FakeInterviewRepository()
     generator = FakeQuestionGenerator()
     settings = SettingsRecord(question_limit=25, answer_time_seconds=60, max_follow_ups=1)
 
-    response = build_client(settings=settings, generator=generator).post(
+    response = build_client(repository, settings=settings, generator=generator).post(
         "/interviews", json=CUSTOM_BODY
     )
 
     assert response.status_code == 201
-    assert generator.calls[0][2] == 10
-    assert len(response.json()["questions"]) == 10
+    assert generator.calls[0][2] == 3
+    assert len(response.json()["questions"]) == 3
+    assert repository.created[0].question_limit == 3
 
 
 def test_create_interview_drops_extra_and_blank_generated_questions() -> None:
@@ -599,12 +601,13 @@ def test_create_interview_integration_persists_custom_interview(
         assert interview.role_name == "Plumber"
         assert json.loads(interview.skills or "") == ["Leak detection"]
         assert interview.source == "generated"
+        assert interview.question_limit == 3
         assert interview.started_at is not None
         assert before <= interview.started_at.replace(tzinfo=timezone.utc) <= after
     # A custom role never becomes a predefined role.
     with sqlite_session_factory() as session:
         assert session.scalar(select(func.count()).select_from(Role)) == 1
-    assert row_counts(sqlite_session_factory) == (1, 1, 2)
+    assert row_counts(sqlite_session_factory) == (1, 1, 3)
 
 
 def test_create_interview_integration_releases_connection_before_generation(
@@ -636,7 +639,7 @@ def test_create_interview_integration_releases_connection_before_generation(
     )
 
     assert response.status_code == 201
-    assert row_counts(sqlite_session_factory) == (1, 1, 2)
+    assert row_counts(sqlite_session_factory) == (1, 1, 3)
 
 
 def test_create_interview_integration_with_real_questions_module(
@@ -656,6 +659,11 @@ def test_create_interview_integration_with_real_questions_module(
                     "text": "When do you replace copper piping instead of patching it?",
                     "rubric": "Evaluates corrosion and recurring pinhole leaks.",
                 },
+                {
+                    "competency": "Fixture repair",
+                    "text": "How do you diagnose a running toilet?",
+                    "rubric": "Checks the flapper, fill valve, and overflow tube.",
+                },
             ]
         }
     )
@@ -670,7 +678,7 @@ def test_create_interview_integration_with_real_questions_module(
     response = db_client(sqlite_session_factory).post("/interviews", json=CUSTOM_BODY)
 
     assert response.status_code == 201
-    assert len(response.json()["questions"]) == 2
+    assert len(response.json()["questions"]) == 3
     with sqlite_session_factory() as session:
         stored = session.scalars(
             select(InterviewQuestion).order_by(InterviewQuestion.position.asc())
@@ -678,6 +686,7 @@ def test_create_interview_integration_with_real_questions_module(
         assert [q.rubric for q in stored] == [
             "Checks the meter and isolates valves.",
             "Evaluates corrosion and recurring pinhole leaks.",
+            "Checks the flapper, fill valve, and overflow tube.",
         ]
 
 
@@ -739,7 +748,7 @@ def test_submit_answer_advances_once_and_replays(sqlite_session_factory, tmp_pat
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
     disable_evaluation(sqlite_session_factory, interview["id"])
-    first, second = interview["questions"]
+    first, second, last = interview["questions"]
     base = f"/interviews/{interview['id']}/questions"
     key = str(uuid4())
     form = {"endedBy": "timer", "clientTurnId": key, "answerType": "normal"}
@@ -756,11 +765,12 @@ def test_submit_answer_advances_once_and_replays(sqlite_session_factory, tmp_pat
     assert post(first, clientTurnId=str(uuid4())).status_code == 409
     assert post(first, endedBy="button").status_code == 409
     assert post(second).status_code == 409
-    assert post(second, endedBy="button", clientTurnId=str(uuid4())).json()["nextAction"] == {
+    assert post(second, endedBy="button", clientTurnId=str(uuid4())).json()["nextAction"]["action"] == "next-question"
+    assert post(last, endedBy="button", clientTurnId=str(uuid4())).json()["nextAction"] == {
         "audioUrl": None, "action": "end", "question": None,
     }
     assert post(first).json() == response.json()
-    assert len(list(tmp_path.iterdir())) == 2
+    assert len(list(tmp_path.iterdir())) == 3
     with sqlite_session_factory() as session:
         turn = session.get(InterviewTurn, UUID(response.json()["turnId"]))
         assert (turn.sequence, turn.kind, turn.speaker, turn.ended_by) == (1, "answer", "candidate", "timer")
@@ -774,7 +784,7 @@ def test_answer_accepts_pending_follow_up(sqlite_session_factory, monkeypatch, t
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
     disable_evaluation(sqlite_session_factory, interview["id"])
-    first, second = interview["questions"]
+    first, second, *_rest = interview["questions"]
     with sqlite_session_factory() as session:
         for sequence, speaker, kind in [(1, "candidate", "answer"), (2, "interviewer", "follow_up_question")]:
             session.add(InterviewTurn(id=uuid4(), interview_question_id=UUID(first["id"]),
