@@ -55,6 +55,9 @@ describe("InterviewMetricsPage", () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "Ada Lovelace" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "View interview" }).getAttribute("href")).toBe(
+      "/dashboard/interview-1",
+    );
     expect(screen.getByText("Recorded")).toBeTruthy();
     fireEvent.click(screen.getByRole("button"));
     expect(await screen.findByRole("heading", { name: "Attempt detail" })).toBeTruthy();

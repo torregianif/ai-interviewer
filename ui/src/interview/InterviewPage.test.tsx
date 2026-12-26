@@ -301,6 +301,9 @@ describe("InterviewPage", () => {
     await settle(Action.end);
 
     expect(screen.getByRole("heading", { name: "Interview complete" })).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Start another interview" }).getAttribute("href"),
+    ).toBe("/");
     expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
     expect(submit.calls[1]?.questionId).toBe("second");
   });

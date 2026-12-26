@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { customInstance } from "../api/mutator/custom-instance";
@@ -46,8 +46,52 @@ describe("DashboardListPage", () => {
 
     const link = await screen.findByRole("link", { name: "Ada Lovelace" });
     expect(link.getAttribute("href")).toBe("/dashboard/interview-1");
-    expect(screen.getByText("Data Scientist")).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Data Scientist" })).toBeTruthy();
     expect(screen.getByText("72 / 100")).toBeTruthy();
+  });
+
+  it("filters interviews by search, role, and status", async () => {
+    request.mockResolvedValue({
+      items: [
+        {
+          id: "interview-1",
+          candidateName: "Ada Lovelace",
+          roleName: "Data Scientist",
+          interviewDate: "2026-12-02T22:00:00Z",
+          status: "completed",
+          evaluation: 72,
+        },
+        {
+          id: "interview-2",
+          candidateName: "Grace Hopper",
+          roleName: "Backend Developer",
+          interviewDate: "2026-12-03T18:00:00Z",
+          status: "created",
+          evaluation: null,
+        },
+      ],
+    });
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Ada Lovelace" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Grace Hopper" })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Search interviews"), { target: { value: "grace" } });
+    expect(screen.queryByRole("link", { name: "Ada Lovelace" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Grace Hopper" })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Filter by status"), { target: { value: "completed" } });
+    expect(screen.getByText("No interviews match the current filters.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("link", { name: "Ada Lovelace" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Grace Hopper" })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Filter by role"), {
+      target: { value: "Data Scientist" },
+    });
+    expect(screen.getByRole("link", { name: "Ada Lovelace" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Grace Hopper" })).toBeNull();
   });
 
   it("shows an empty state", async () => {

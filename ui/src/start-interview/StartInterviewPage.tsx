@@ -1,5 +1,7 @@
 import { useGetRoles } from "../api/generated/roles/roles";
+import { DASHBOARD_LIST_PATH } from "../dashboard/route";
 import { InterviewPage } from "../interview/InterviewPage";
+import { METRICS_OVERVIEW_PATH } from "../metrics/route";
 import { StartInterviewForm } from "./StartInterviewForm";
 import type { RolesRequestStatus } from "./types";
 import { useStartInterview } from "./use-start-interview";
@@ -27,6 +29,20 @@ export function StartInterviewPage() {
   return (
     <main className="min-h-screen text-ink antialiased lg:flex lg:items-center">
       <div className="mx-auto w-full max-w-[40rem] px-5 py-12 sm:px-6 sm:py-16">
+        <nav aria-label="Reviewer" className="flex justify-end gap-4 text-sm font-medium">
+          <a
+            className="text-muted underline-offset-2 hover:text-ink hover:underline"
+            href={DASHBOARD_LIST_PATH}
+          >
+            Reviewer dashboard
+          </a>
+          <a
+            className="text-muted underline-offset-2 hover:text-ink hover:underline"
+            href={METRICS_OVERVIEW_PATH}
+          >
+            Metrics
+          </a>
+        </nav>
         <h1 className="mt-2 font-display text-4xl leading-tight font-medium tracking-tight sm:text-5xl">
           Start your interview
         </h1>

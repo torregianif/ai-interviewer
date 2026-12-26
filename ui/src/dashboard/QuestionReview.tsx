@@ -41,7 +41,7 @@ export const QuestionReview = memo(function QuestionReview({
   const answers = question.turns.filter((turn) => turn.speaker === "candidate");
 
   return (
-    <li className="rounded-2xl border border-line bg-card px-5 py-4">
+    <li className="rounded-2xl border border-line bg-card px-5 py-4 print:break-inside-avoid">
       <p className="text-sm font-medium text-muted">Question {question.position}</p>
       <h2 className="mt-1 font-display text-xl leading-snug font-medium">{question.text}</h2>
       <p className="mt-3 text-sm font-medium text-muted">
