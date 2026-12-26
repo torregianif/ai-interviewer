@@ -41,9 +41,15 @@ def test_last_question_generates_follow_ups_before_end(
     generator.result = None
     data = {"endedBy": "button", "answerType": "normal", "clientTurnId": str(uuid4())}
     files = {"audio": ("a.webm", b"recording", "audio/webm")}
-    first, last = interview["questions"]
+    questions = interview["questions"]
+    last = questions[-1]
     base = f"/interviews/{interview['id']}/questions"
-    assert client.post(f"{base}/{first['id']}/answer", data=data, files=files).json()["nextAction"]["action"] == "next-question"
+    for question in questions[:-1]:
+        assert client.post(
+            f"{base}/{question['id']}/answer",
+            data={**data, "clientTurnId": str(uuid4())},
+            files=files,
+        ).json()["nextAction"]["action"] == "next-question"
     generator.calls = 0
     generator.result = "Could you explain further?"
     url = f"{base}/{last['id']}/answer"

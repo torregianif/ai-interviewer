@@ -29,8 +29,8 @@ INTERVIEW_STATUS_CREATED = "created"
 SOURCE_BANK = "bank"
 SOURCE_GENERATED = "generated"
 
-# A custom role yields at most 10 competencies, with one question each.
-CUSTOM_ROLE_MAX_QUESTIONS = 10
+# A custom role always generates 3 questions, matching the seeded bank size.
+CUSTOM_ROLE_QUESTION_COUNT = 3
 
 
 @dataclass(frozen=True)
@@ -92,8 +92,10 @@ class InterviewService:
         # (unknown role, empty bank, generator down) leaves no partial rows.
         if isinstance(role, PredefinedRoleInput):
             prepared = self._prepare_predefined(role, settings.question_limit)
+            question_limit = settings.question_limit
         else:
-            prepared = self._prepare_custom(role, settings.question_limit)
+            prepared = self._prepare_custom(role)
+            question_limit = CUSTOM_ROLE_QUESTION_COUNT
 
         # The interview keeps its own copy of the settings, so later changes to
         # /settings only affect new interviews.
@@ -107,7 +109,7 @@ class InterviewService:
                 skills=prepared.skills,
                 source=prepared.source,
                 status=INTERVIEW_STATUS_CREATED,
-                question_limit=settings.question_limit,
+                question_limit=question_limit,
                 answer_time_seconds=settings.answer_time_seconds,
                 max_follow_ups=settings.max_follow_ups,
                 questions=prepared.questions,
@@ -158,10 +160,8 @@ class InterviewService:
             ],
         )
 
-    def _prepare_custom(
-        self, role: CustomRoleInput, question_limit: int
-    ) -> PreparedQuestions:
-        limit = min(question_limit, CUSTOM_ROLE_MAX_QUESTIONS)
+    def _prepare_custom(self, role: CustomRoleInput) -> PreparedQuestions:
+        limit = CUSTOM_ROLE_QUESTION_COUNT
         # Generation will call an LLM and can take seconds; do not hold a
         # database connection while waiting for it.
         self._interviews.end_read_transaction()

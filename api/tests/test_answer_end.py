@@ -20,14 +20,16 @@ def test_end_is_atomic_and_replayable(
     client = db_client(sqlite_session_factory, FakeQuestionGenerator())
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
     disable_evaluation(sqlite_session_factory, interview["id"])
-    first, last = interview["questions"]
+    questions = interview["questions"]
+    last = questions[-1]
     form = {"endedBy": "timer", "clientTurnId": str(uuid4()), "answerType": "normal"}
     files = {"audio": ("a.webm", b"recording", "audio/webm")}
 
     def url(question):
         return f"/interviews/{interview['id']}/questions/{question['id']}/answer"
 
-    assert client.post(url(first), data=form, files=files).json()["nextAction"]["action"] == "next-question"
+    for question in questions[:-1]:
+        assert client.post(url(question), data={**form, "clientTurnId": str(uuid4())}, files=files).json()["nextAction"]["action"] == "next-question"
     with sqlite_session_factory() as session:
         stored = session.get(Interview, UUID(interview["id"]))
         assert stored.status == "created"
@@ -76,7 +78,7 @@ def test_end_is_atomic_and_replayable(
         assert turn.next_action == "end"
     assert client.post(url(last), data=form, files=files).json() == retry.json()
     assert client.post(url(last), data={**form, "clientTurnId": str(uuid4())}, files=files).status_code == 409
-    assert len(list(tmp_path.iterdir())) == 2
+    assert len(list(tmp_path.iterdir())) == len(questions)
     with sqlite_session_factory() as session:
         assert session.get(Interview, UUID(interview["id"])).ended_at == ended_at
 
@@ -88,7 +90,8 @@ def test_replay_supports_legacy_action(sqlite_session_factory, tmp_path, monkeyp
     interview = client.post("/interviews", json=CUSTOM_BODY).json()
     disable_evaluation(sqlite_session_factory, interview["id"])
     files = {"audio": ("a.webm", b"recording", "audio/webm")}
-    for question in interview["questions"][:2 if final else 1]:
+    questions = interview["questions"]
+    for question in questions if final else questions[:1]:
         form = {"endedBy": "button", "clientTurnId": str(uuid4()), "answerType": "normal"}
         url = f"/interviews/{interview['id']}/questions/{question['id']}/answer"
         result = client.post(url, data=form, files=files)
