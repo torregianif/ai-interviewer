@@ -22,3 +22,14 @@ body {
   background-image: radial-gradient(ellipse at top, #efe7da 0%, transparent 58%);
   color: var(--color-ink);
 }
+
+@media print {
+  body {
+    background: #ffffff;
+    background-image: none;
+  }
+
+  audio {
+    display: none;
+  }
+}

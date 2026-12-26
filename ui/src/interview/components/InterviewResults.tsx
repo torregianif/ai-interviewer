@@ -1,6 +1,7 @@
 import { memo } from "react";
 import type { QuestionResult } from "../../api/generated/models";
 import { useGetInterviewResults } from "../../api/generated/interviews/interviews";
+import { FOCUS_RING } from "../../components/focus-ring";
 
 interface InterviewResultsProps {
   interviewId: string;
@@ -21,10 +22,22 @@ export const InterviewResults = memo(function InterviewResults({
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-6 py-10 text-ink">
-      <h1 className="font-display text-4xl leading-tight font-medium tracking-tight">
-        Interview complete
-      </h1>
-      <p className="mt-3 text-base leading-relaxed text-muted">You have answered every question.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="font-display text-4xl leading-tight font-medium tracking-tight">
+            Interview complete
+          </h1>
+          <p className="mt-3 text-base leading-relaxed text-muted">
+            You have answered every question.
+          </p>
+        </div>
+        <a
+          href="/"
+          className={`rounded-xl border border-line bg-card px-3.5 py-2 text-sm font-medium text-ink transition hover:border-accent hover:text-accent ${FOCUS_RING}`}
+        >
+          Start another interview
+        </a>
+      </div>
       {isPending ? <p className="mt-8 text-sm text-muted">Loading results…</p> : null}
       {isError ? (
         <p role="alert" className="mt-8 text-sm text-danger">

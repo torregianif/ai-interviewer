@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useGetInterview } from "../api/generated/interviews/interviews";
 import { useGetInterviewMetrics } from "../api/generated/metrics/metrics";
 import { formatInterviewDate } from "../dashboard/format";
+import { dashboardDetailPath } from "../dashboard/route";
 import { AnswerMetricsTable } from "./AnswerMetricsTable";
 import { aggregateInterviewMetrics, listEvaluations } from "./aggregate";
 import { AttemptPanel } from "./AttemptPanel";
@@ -32,11 +33,17 @@ export function InterviewMetricsPage({ interviewId }: InterviewMetricsPageProps)
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-6 py-10 text-ink">
       <ReviewerNav current="metrics" />
-      <p className="mt-4 text-sm font-medium text-muted">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm font-medium text-muted">
         <a className="text-accent underline-offset-2 hover:underline" href={METRICS_OVERVIEW_PATH}>
           Back to metrics
         </a>
-      </p>
+        <a
+          className="text-accent underline-offset-2 hover:underline"
+          href={dashboardDetailPath(interviewId)}
+        >
+          View interview
+        </a>
+      </div>
       {isPending ? <p className="mt-8 text-sm text-muted">Loading interview metrics…</p> : null}
       {isError ? (
         <p role="alert" className="mt-8 text-sm text-danger">

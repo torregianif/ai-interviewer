@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { customInstance } from "../api/mutator/custom-instance";
@@ -97,6 +97,17 @@ describe("DashboardDetailPage", () => {
     expect(screen.getByRole("link", { name: "Back to interviews" }).getAttribute("href")).toBe(
       "/dashboard",
     );
+    expect(screen.getByRole("link", { name: "View metrics" }).getAttribute("href")).toBe(
+      "/metrics/interview-1",
+    );
+
+    const printSpy = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Print / PDF" }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
+
+    expect(screen.getByRole("button", { name: "Export Markdown" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Export JSON" })).toBeTruthy();
   });
 
   it("shows an error when the interview is missing", async () => {

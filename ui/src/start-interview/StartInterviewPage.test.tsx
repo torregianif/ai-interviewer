@@ -76,6 +76,16 @@ afterEach(() => {
 });
 
 describe("StartInterviewPage", () => {
+  it("renders reviewer links to dashboard and metrics", () => {
+    holdCreate();
+    renderPage();
+
+    expect(screen.getByRole("link", { name: "Reviewer dashboard" }).getAttribute("href")).toBe(
+      "/dashboard",
+    );
+    expect(screen.getByRole("link", { name: "Metrics" }).getAttribute("href")).toBe("/metrics");
+  });
+
   it("posts the form and disables the button while it waits", async () => {
     holdCreate();
     renderPage();
